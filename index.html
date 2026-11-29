@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="我的冰箱">
+<meta name="theme-color" content="#2e7dc4">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" href="icons/icon-192.png">
+<title>我的冰箱</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font-family: -apple-system, "PingFang TC", "Heiti TC", "Noto Sans TC", sans-serif;
+    background: #f6f5f2; color: #1f1f1f; font-size: 16px;
+    -webkit-tap-highlight-color: transparent; -webkit-text-size-adjust: 100%;
+  }
+  button, input, select, textarea { font: inherit; font-size: 16px; color: inherit; }
+  button {
+    min-height: 44px; padding: 0 16px; border-radius: 10px; border: 1px solid #c9c6bf;
+    background: #fff; cursor: pointer;
+  }
+  button.primary { background: #2e7dc4; border-color: #2e7dc4; color: #fff; font-weight: 600; }
+  button.danger { color: #c0392b; border-color: #e3b5af; }
+  button.small { min-height: 36px; padding: 0 12px; font-size: 15px; }
+  button:disabled { opacity: .45; }
+  input, select, textarea {
+    width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #c9c6bf;
+    border-radius: 10px; background: #fff;
+  }
+  textarea { min-height: 72px; }
+
+  #app {
+    display: grid; height: 100%;
+    grid-template-rows: auto auto 1fr;
+    grid-template-columns: 230px 1fr 290px;
+    grid-template-areas: "top top top" "banner banner banner" "side main list";
+    padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  header {
+    grid-area: top; display: flex; align-items: center; padding: 10px 14px;
+    background: #fff; border-bottom: 1px solid #e4e1da;
+  }
+  header > * + * { margin-left: 12px; }
+  header h1 { font-size: 20px; margin: 0; white-space: nowrap; }
+  .search { position: relative; flex: 1; max-width: 460px; }
+  .search-results {
+    position: absolute; left: 0; right: 0; top: 50px; background: #fff; z-index: 20;
+    border: 1px solid #d8d5ce; border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12);
+    max-height: 60vh; overflow-y: auto;
+  }
+  .search-results div { padding: 12px 14px; border-bottom: 1px solid #eee; cursor: pointer; }
+  .search-results div:last-child { border-bottom: 0; }
+  .muted { color: #6b6863; font-size: 14px; }
+  .spacer { flex: 1; }
+
+  #banner { grid-area: banner; }
+  .banner {
+    margin: 10px 14px 0; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    background: #fdf3e1; border: 1px solid #f0b54a;
+  }
+
+  aside, main, section { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+  aside { grid-area: side; }
+  main { grid-area: main; }
+  section { grid-area: list; }
+  .panel { background: #fff; border: 1px solid #e4e1da; border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+  .panel h2 { font-size: 17px; margin: 0 0 8px; display: flex; align-items: center; }
+  .panel h2 .spacer { flex: 1; }
+
+  .due-box { background: #fdf3e1; border-color: #f0b54a; }
+  .due-row { padding: 8px 4px; border-bottom: 1px solid #f3dfb8; cursor: pointer; display: flex; }
+  .due-row:last-child { border-bottom: 0; }
+  .due-row span:first-child { flex: 1; }
+  .exp-red { color: #c0392b; font-weight: 600; }
+  .exp-orange { color: #b9650a; font-weight: 600; }
+
+  .fridge-name { font-weight: 600; margin: 10px 0 4px; display: flex; align-items: center; }
+  .fridge-name span { flex: 1; }
+  .zone {
+    padding: 10px 12px; border-radius: 10px; cursor: pointer; margin: 2px 0;
+    display: flex; align-items: center; border: 2px solid transparent;
+  }
+  .zone span:first-child { flex: 1; }
+  .zone.active { background: #e3eef9; border-color: #2e7dc4; font-weight: 600; }
+  .count { font-size: 13px; color: #6b6863; }
+  .add-link { color: #2e7dc4; padding: 8px 12px; cursor: pointer; font-size: 15px; }
+
+  .zone-head { display: flex; align-items: center; margin-bottom: 10px; }
+  .zone-head h2 { flex: 1; margin: 0; font-size: 20px; }
+  .zone-head > * + * { margin-left: 8px; }
+  .photo-wrap { position: relative; width: 100%; border-radius: 10px; overflow: hidden; background: #e9e7e2; }
+  .photo-wrap img { display: block; width: 100%; height: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .photo-wrap.placing { outline: 3px dashed #2e7dc4; outline-offset: -3px; cursor: crosshair; }
+  .marker {
+    position: absolute; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%;
+    background: rgba(46,125,196,.85); color: #fff; border: 2px solid #fff; font-weight: 700; font-size: 15px;
+    display: flex; align-items: center; justify-content: center; touch-action: none;
+    box-shadow: 0 1px 4px rgba(0,0,0,.4);
+  }
+  .marker.soon { background: rgba(230,140,20,.92); }
+  .marker.expired { background: rgba(192,57,43,.92); }
+  .marker.selected { transform: scale(1.3); box-shadow: 0 0 0 4px rgba(255,255,255,.9), 0 0 0 7px #2e7dc4; z-index: 5; }
+  .marker.flash { -webkit-animation: flash .5s 4; animation: flash .5s 4; }
+  @-webkit-keyframes flash { 50% { -webkit-transform: scale(1.8); } }
+  @keyframes flash { 50% { transform: scale(1.8); } }
+  .empty-photo { padding: 60px 20px; text-align: center; border: 2px dashed #c9c6bf; border-radius: 12px; background: #fff; }
+  .hint { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #e3eef9; color: #1d5a92; display: flex; align-items: center; }
+  .hint span { flex: 1; }
+
+  .item {
+    background: #fff; border: 1px solid #e4e1da; border-radius: 10px; padding: 10px 12px; margin-bottom: 8px; cursor: pointer;
+  }
+  .item.selected { border: 2px solid #2e7dc4; padding: 9px 11px; }
+  .item.soon { background: #fdf3e1; border-color: #f0b54a; }
+  .item.expired { background: #fbe9e7; border-color: #e3a49b; }
+  .item-top { display: flex; align-items: center; }
+  .num {
+    display: inline-flex; width: 24px; height: 24px; border-radius: 50%; background: #2e7dc4; color: #fff;
+    font-size: 13px; font-weight: 700; align-items: center; justify-content: center; margin-right: 8px; flex-shrink: 0;
+  }
+  .num.none { background: #b6b2aa; }
+  .item-name { font-weight: 600; flex: 1; }
+  .item-actions { display: flex; margin-top: 8px; flex-wrap: wrap; }
+  .item-actions button { margin: 4px 6px 0 0; }
+
+  .overlay {
+    position: fixed; left: 0; top: 0; right: 0; bottom: 0; background: rgba(0,0,0,.35); z-index: 50;
+    display: flex; align-items: flex-start; justify-content: center; padding: 40px 16px; overflow-y: auto;
+  }
+  .modal { background: #fff; border-radius: 14px; width: 100%; max-width: 520px; padding: 18px; }
+  .modal h3 { margin: 0 0 12px; font-size: 19px; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 14px; color: #6b6863; margin-bottom: 4px; }
+  .row { display: flex; }
+  .row > * { flex: 1; }
+  .row > * + * { margin-left: 10px; }
+  .modal-actions { display: flex; justify-content: flex-end; margin-top: 16px; flex-wrap: wrap; }
+  .modal-actions button { margin: 6px 0 0 8px; }
+  .modal-actions .left { margin-left: 0; margin-right: auto; }
+  .toast {
+    position: fixed; left: 50%; bottom: 30px; -webkit-transform: translateX(-50%); transform: translateX(-50%);
+    background: #333; color: #fff; padding: 12px 18px; border-radius: 10px; z-index: 60; max-width: 90%;
+  }
+  .install-tip { margin: 10px 14px 0; padding: 10px 14px; border-radius: 10px; background: #e3eef9; border: 1px solid #9cc3e8; }
+
+  /* 直向或較窄的畫面：上下排列 */
+  @media (max-width: 900px), (orientation: portrait) {
+    #app {
+      grid-template-columns: 1fr; grid-template-rows: auto auto auto auto auto;
+      grid-template-areas: "top" "banner" "side" "main" "list"; height: auto; min-height: 100%;
+    }
+    aside, main, section { overflow: visible; padding-bottom: 0; }
+    section { padding-bottom: 24px; }
+    .zone { display: inline-flex; margin: 3px 6px 3px 0; background: #f6f5f2; }
+    .zone span:first-child { flex: none; margin-right: 6px; }
+    .add-link { display: inline-block; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>我的冰箱</h1>
+    <div class="search">
+      <input id="search" type="search" placeholder="搜尋物品，例如：鮮奶" autocomplete="off">
+      <div id="search-results" class="search-results" style="display:none"></div>
+    </div>
+    <div class="spacer"></div>
+    <button id="btn-settings">備份與設定</button>
+  </header>
+  <div id="banner"></div>
+  <aside id="side"></aside>
+  <main id="main"></main>
+  <section id="list"></section>
+</div>
+<input id="file-photo" type="file" accept="image/*" style="display:none">
+<input id="file-import" type="file" accept=".json,application/json" style="display:none">
+
+<script>
+(function () {
+  'use strict';
+
+  /* ---------- 小工具 ---------- */
+  var DAY = 86400000;
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function uid() {
+    return 'x' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+  function todayStr() {
+    var d = new Date();
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function parseDay(s) { var p = s.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]).getTime(); }
+  function daysLeft(item) {
+    if (!item.expiresAt) return null;
+    return Math.round((parseDay(item.expiresAt) - parseDay(todayStr())) / DAY);
+  }
+  function expClass(item) {
+    var d = daysLeft(item);
+    if (d === null) return '';
+    if (d < 0) return 'expired';
+    if (d <= 3) return 'soon';
+    return '';
+  }
+  function expText(item) {
+    var d = daysLeft(item);
+    if (d === null) return '沒有到期日';
+    var md = (+item.expiresAt.slice(5, 7)) + '/' + (+item.expiresAt.slice(8, 10));
+    if (d < 0) return '已過期 ' + (-d) + ' 天（' + md + '）';
+    if (d === 0) return '今天到期';
+    if (d === 1) return '明天到期';
+    return md + ' 到期（剩 ' + d + ' 天）';
+  }
+  function toast(msg, ms) {
+    var t = document.createElement('div');
+    t.className = 'toast'; t.textContent = msg;
+    document.body.appendChild(t);
+    setTimeout(function () { t.parentNode && t.parentNode.removeChild(t); }, ms || 2500);
+  }
+  function byOrder(a, b) { return (a.order || 0) - (b.order || 0); }
+
+  /* ---------- IndexedDB ---------- */
+  var db;
+  function openDB() {
+    return new Promise(function (resolve, reject) {
+      var req = indexedDB.open('fridge-ipad', 1);
+      req.onupgradeneeded = function () {
+        var d = req.result;
+        d.createObjectStore('fridges', { keyPath: 'id' });
+        d.createObjectStore('zones', { keyPath: 'id' });
+        d.createObjectStore('items', { keyPath: 'id' });
+        d.createObjectStore('photos', { keyPath: 'zoneId' });
+        d.createObjectStore('meta', { keyPath: 'key' });
+      };
+      req.onsuccess = function () { db = req.result; resolve(db); };
+      req.onerror = function () { reject(req.error); };
+    });
+  }
+  function store(name, mode) { return db.transaction(name, mode).objectStore(name); }
+  function reqP(r) {
+    return new Promise(function (res, rej) {
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function getAll(name) { return reqP(store(name, 'readonly').getAll()); }
+  function put(name, obj) { return reqP(store(name, 'readwrite').put(obj)); }
+  function del(name, key) { return reqP(store(name, 'readwrite').delete(key)); }
+  function get(name, key) { return reqP(store(name, 'readonly').get(key)); }
+  function clearAll() {
+    return new Promise(function (res, rej) {
+      var names = ['fridges', 'zones', 'items', 'photos'];
+      var tx = db.transaction(names, 'readwrite');
+      names.forEach(function (n) { tx.objectStore(n).clear(); });
+      tx.oncomplete = function () { res(); };
+      tx.onerror = function () { rej(tx.error); };
+    });
+  }
+
+  /* ---------- 狀態 ---------- */
+  var S = {
+    fridges: [], zones: [], items: [],
+    zoneId: null, selectedItemId: null, placingItemId: null,
+    photoUrls: {}, lastBackup: null
+  };
+  function zonesOf(fid) { return S.zones.filter(function (z) { return z.fridgeId === fid; }).sort(byOrder); }
+  function itemsOf(zid) {
+    return S.items.filter(function (i) { return i.zoneId === zid && i.status === 'in_stock'; })
+      .sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+  }
+  function zoneById(id) { for (var i = 0; i < S.zones.length; i++) if (S.zones[i].id === id) return S.zones[i]; return null; }
+  function fridgeById(id) { for (var i = 0; i < S.fridges.length; i++) if (S.fridges[i].id === id) return S.fridges[i]; return null; }
+  function itemById(id) { for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
+  function zoneLabel(z) { var f = z && fridgeById(z.fridgeId); return z ? (f ? f.name + '・' : '') + z.name : '未放入'; }
+
+  function photoUrl(zoneId) { return S.photoUrls[zoneId] || null; }
+  function loadPhotoUrl(zoneId) {
+    return get('photos', zoneId).then(function (p) {
+      if (S.photoUrls[zoneId]) { URL.revokeObjectURL(S.photoUrls[zoneId]); delete S.photoUrls[zoneId]; }
+      if (p && p.data) S.photoUrls[zoneId] = URL.createObjectURL(new Blob([p.data], { type: p.type || 'image/jpeg' }));
+    });
+  }
+
+  function loadAll() {
+    return Promise.all([getAll('fridges'), getAll('zones'), getAll('items'), get('meta', 'lastBackup')])
+      .then(function (r) {
+        S.fridges = r[0]; S.zones = r[1]; S.items = r[2];
+        S.lastBackup = r[3] ? r[3].value : null;
+        Object.keys(S.photoUrls).forEach(function (k) { URL.revokeObjectURL(S.photoUrls[k]); });
+        S.photoUrls = {};
+        return Promise.all(S.zones.filter(function (z) { return z.hasPhoto; }).map(function (z) { return loadPhotoUrl(z.id); }));
+      });
+  }
+
+  function seedIfEmpty() {
+    if (S.fridges.length) return Promise.resolve();
+    var f = { id: uid(), name: '廚房冰箱', order: 1 };
+    var names = ['冷藏第 1 層', '冷藏第 2 層', '冷藏第 3 層', '蔬果盒', '門邊', '冷凍庫'];
+    var zs = names.map(function (n, i) { return { id: uid(), fridgeId: f.id, name: n, order: i + 1, hasPhoto: false }; });
+    return put('fridges', f).then(function () {
+      return Promise.all(zs.map(function (z) { return put('zones', z); }));
+    }).then(loadAll);
+  }
+
+  /* ---------- 照片：縮圖後存成 ArrayBuffer ---------- */
+  var MAX_SIDE = 1280;
+  function resizeImage(file) {
+    return new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(file);
+      var img = new Image();
+      img.onload = function () {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        var k = Math.min(1, MAX_SIDE / Math.max(w, h));
+        var cw = Math.round(w * k), ch = Math.round(h * k);
+        var c = document.createElement('canvas');
+        c.width = cw; c.height = ch;
+        c.getContext('2d').drawImage(img, 0, 0, cw, ch);
+        URL.revokeObjectURL(url);
+        c.toBlob(function (blob) {
+          c.width = 0; c.height = 0; // 盡快釋放記憶體
+          if (!blob) return reject(new Error('無法處理照片'));
+          var fr = new FileReader();
+          fr.onload = function () { resolve({ data: fr.result, type: 'image/jpeg', w: cw, h: ch, size: blob.size }); };
+          fr.onerror = function () { reject(fr.error); };
+          fr.readAsArrayBuffer(blob);
+        }, 'image/jpeg', 0.8);
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('無法讀取照片')); };
+      img.src = url;
+    });
+  }
+
+  var photoTargetZone = null;
+  $('file-photo').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file || !photoTargetZone) return;
+    var z = zoneById(photoTargetZone);
+    toast('處理照片中…', 1500);
+    resizeImage(file).then(function (p) {
+      return put('photos', { zoneId: z.id, data: p.data, type: p.type, w: p.w, h: p.h, size: p.size, takenAt: Date.now() })
+        .then(function () {
+          z.hasPhoto = true; z.photoAt = Date.now(); z.photoSize = p.size;
+          return put('zones', z);
+        });
+    }).then(function () { return loadPhotoUrl(z.id); })
+      .then(function () { render(); toast('照片已更新，原本的標記點位置會保留，可拖曳調整'); })
+      .catch(function (e) { alertModal('照片儲存失敗：' + (e && e.message ? e.message : e)); });
+  });
+  function pickPhoto(zoneId) { photoTargetZone = zoneId; $('file-photo').click(); }
+
+  /* ---------- 畫面 ---------- */
+  function render() { renderBanner(); renderSide(); renderMain(); renderList(); }
+
+  function isStandalone() {
+    return window.navigator.standalone === true ||
+      (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
+  }
+
+  function renderBanner() {
+    var html = '';
+    if (!isStandalone()) {
+      html += '<div class="install-tip">請點 Safari 的「分享」按鈕，選「加入主畫面」，之後都從主畫面的「我的冰箱」圖示開啟，資料才不會被清掉。</div>';
+    }
+    var count = S.items.filter(function (i) { return i.status === 'in_stock'; }).length;
+    if (count > 0) {
+      var days = S.lastBackup ? Math.floor((Date.now() - S.lastBackup) / DAY) : null;
+      if (days === null) html += '<div class="banner" data-act="settings">還沒有備份過，點這裡匯出備份</div>';
+      else if (days >= 14) html += '<div class="banner" data-act="settings">已 ' + days + ' 天沒有備份，點這裡匯出</div>';
+    }
+    $('banner').innerHTML = html;
+  }
+
+  function renderSide() {
+    var html = '';
+    var due = S.items.filter(function (i) {
+      var d = daysLeft(i); return i.status === 'in_stock' && d !== null && d <= 3;
+    }).sort(function (a, b) { return daysLeft(a) - daysLeft(b); });
+    html += '<div class="panel due-box"><h2>快過期 ' + due.length + ' 件</h2>';
+    if (!due.length) html += '<div class="muted">3 天內沒有要到期的物品</div>';
+    due.forEach(function (i) {
+      html += '<div class="due-row" data-act="goto" data-id="' + i.id + '"><span>' + esc(i.name) +
+        '</span><span class="' + (daysLeft(i) < 0 ? 'exp-red' : 'exp-orange') + '">' + esc(expText(i).replace(/（.*）/, '')) + '</span></div>';
+    });
+    html += '</div>';
+
+    html += '<div class="panel zones-panel"><h2>冰箱與區域</h2>';
+    S.fridges.slice().sort(byOrder).forEach(function (f) {
+      html += '<div class="fridge-name"><span>' + esc(f.name) + '</span><button class="small" data-act="edit-fridge" data-id="' + f.id + '">編輯</button></div>';
+      zonesOf(f.id).forEach(function (z) {
+        var n = itemsOf(z.id).length;
+        html += '<div class="zone' + (z.id === S.zoneId ? ' active' : '') + '" data-act="zone" data-id="' + z.id + '"><span>' +
+          esc(z.name) + '</span><span class="count">' + (n || '') + '</span></div>';
+      });
+      html += '<div class="add-link" data-act="add-zone" data-id="' + f.id + '">＋ 新增區域</div>';
+    });
+    html += '<div class="add-link" data-act="add-fridge">＋ 新增冰箱</div></div>';
+    $('side').innerHTML = html;
+  }
+
+  function renderMain() {
+    var z = zoneById(S.zoneId);
+    if (!z) { $('main').innerHTML = '<div class="empty-photo">請從左邊選一個區域</div>'; return; }
+    var html = '<div class="zone-head"><h2>' + esc(zoneLabel(z)) + '</h2>';
+    if (z.photoAt) {
+      var d = new Date(z.photoAt);
+      html += '<span class="muted">照片拍於 ' + (d.getMonth() + 1) + '/' + d.getDate() + '</span>';
+    }
+    html += '<button class="small" data-act="edit-zone" data-id="' + z.id + '">編輯區域</button></div>';
+
+    if (S.placingItemId) {
+      var it = itemById(S.placingItemId);
+      html += '<div class="hint"><span>在照片上點一下，標出「' + esc(it ? it.name : '') + '」的位置</span>' +
+        '<button class="small" data-act="cancel-place">取消</button></div>';
+    }
+    var url = photoUrl(z.id);
+    if (url) {
+      html += '<div class="photo-wrap' + (S.placingItemId ? ' placing' : '') + '" id="photo-wrap"><img src="' + url + '" alt="區域照片" draggable="false">';
+      itemsOf(z.id).forEach(function (i, idx) {
+        if (i.x == null) return;
+        html += '<div class="marker ' + expClass(i) + (i.id === S.selectedItemId ? ' selected' : '') + '" data-id="' + i.id +
+          '" style="left:' + (i.x * 100) + '%;top:' + (i.y * 100) + '%">' + (idx + 1) + '</div>';
+      });
+      html += '</div><p class="muted">點照片上的編號看物品；按住編號可拖曳調整位置。</p>';
+      html += '<button data-act="photo" data-id="' + z.id + '" style="width:100%">重拍照片</button>';
+    } else {
+      html += '<div class="empty-photo"><p>這個區域還沒有照片</p><button class="primary" data-act="photo" data-id="' + z.id + '">拍照或選照片</button></div>';
+    }
+    $('main').innerHTML = html;
+  }
+
+  function renderList() {
+    var z = zoneById(S.zoneId);
+    if (!z) { $('list').innerHTML = ''; return; }
+    var items = itemsOf(z.id);
+    var html = '<div class="panel" style="padding-bottom:4px"><h2><span>這一區的物品</span><span class="spacer"></span>' +
+      '<button class="primary small" data-act="add-item">＋ 新增物品</button></h2>';
+    if (!items.length) html += '<p class="muted">還沒有物品，按「新增物品」開始記錄。</p>';
+    html += '</div>';
+    items.forEach(function (i, idx) {
+      var sel = i.id === S.selectedItemId;
+      html += '<div class="item ' + expClass(i) + (sel ? ' selected' : '') + '" data-act="select" data-id="' + i.id + '">' +
+        '<div class="item-top"><span class="num' + (i.x == null ? ' none' : '') + '">' + (idx + 1) + '</span>' +
+        '<span class="item-name">' + esc(i.name) + '</span></div>' +
+        '<div class="muted">' + esc((i.qty != null ? i.qty : '') + ' ' + (i.unit || '')) + ' · ' + esc(expText(i)) +
+        (i.x == null ? ' · 未標位置' : '') + '</div>';
+      if (i.note) html += '<div class="muted">' + esc(i.note) + '</div>';
+      if (sel) {
+        html += '<div class="item-actions">' +
+          '<button class="small" data-act="take" data-id="' + i.id + '">取出 1</button>' +
+          '<button class="small" data-act="used" data-id="' + i.id + '">用完了</button>' +
+          (photoUrl(z.id) ? '<button class="small" data-act="place" data-id="' + i.id + '">' + (i.x == null ? '標位置' : '重新標位置') + '</button>' : '') +
+          '<button class="small" data-act="edit-item" data-id="' + i.id + '">編輯</button>' +
+          (i.expiresAt ? '<button class="small" data-act="ics" data-id="' + i.id + '">加到行事曆</button>' : '') +
+          '</div>';
+      }
+      html += '</div>';
+    });
+    $('list').innerHTML = html;
+  }
+
+  /* ---------- 點擊事件 ---------- */
+  document.addEventListener('click', function (e) {
+    var el = e.target.closest ? e.target.closest('[data-act]') : null;
+    if (!el) return;
+    var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
+    if (el.closest('.item-actions')) e.stopPropagation();
+    switch (act) {
+      case 'zone': S.zoneId = id; S.selectedItemId = null; S.placingItemId = null; render(); break;
+      case 'goto': gotoItem(id); break;
+      case 'select':
+        S.selectedItemId = id; renderMain(); renderList(); break;
+      case 'photo': pickPhoto(id); break;
+      case 'add-item': itemForm(null); break;
+      case 'edit-item': itemForm(itemById(id)); break;
+      case 'place': S.placingItemId = id; renderMain(); scrollToPhoto(); break;
+      case 'cancel-place': S.placingItemId = null; renderMain(); break;
+      case 'take': takeOne(id); break;
+      case 'used': usedUp(id); break;
+      case 'ics': downloadIcs(itemById(id)); break;
+      case 'add-zone': zoneForm(null, id); break;
+      case 'edit-zone': zoneForm(zoneById(id)); break;
+      case 'add-fridge': fridgeForm(null); break;
+      case 'edit-fridge': fridgeForm(fridgeById(id)); break;
+      case 'settings': settingsModal(); break;
+    }
+  });
+  $('btn-settings').addEventListener('click', function () { settingsModal(); });
+
+  function scrollToPhoto() {
+    var w = $('photo-wrap');
+    if (w && w.scrollIntoView) w.scrollIntoView({ block: 'center' });
+  }
+
+  function gotoItem(id) {
+    var it = itemById(id); if (!it) return;
+    S.zoneId = it.zoneId; S.selectedItemId = id; S.placingItemId = null;
+    render();
+    var m = document.querySelector('.marker[data-id="' + id + '"]');
+    if (m) {
+      m.classList.add('flash');
+      if (m.scrollIntoView) m.scrollIntoView({ block: 'center' });
+    } else {
+      var card = document.querySelector('.item[data-id="' + id + '"]');
+      if (card && card.scrollIntoView) card.scrollIntoView({ block: 'center' });
+    }
+  }
+
+  /* ---------- 照片上的標記：點一下放置、拖曳移動 ---------- */
+  var drag = null;
+  document.addEventListener('pointerdown', function (e) {
+    var wrap = $('photo-wrap');
+    if (!wrap || !wrap.contains(e.target)) return;
+    var marker = e.target.closest('.marker');
+    if (S.placingItemId) {
+      e.preventDefault();
+      var r = wrap.getBoundingClientRect();
+      setPos(S.placingItemId, (e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height);
+      S.selectedItemId = S.placingItemId; S.placingItemId = null;
+      return;
+    }
+    if (marker) {
+      e.preventDefault();
+      drag = { id: marker.getAttribute('data-id'), el: marker, moved: false, x0: e.clientX, y0: e.clientY };
+      if (marker.setPointerCapture) { try { marker.setPointerCapture(e.pointerId); } catch (err) {} }
+    }
+  });
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var wrap = $('photo-wrap'); if (!wrap) return;
+    if (!drag.moved && Math.abs(e.clientX - drag.x0) + Math.abs(e.clientY - drag.y0) < 8) return;
+    drag.moved = true;
+    var r = wrap.getBoundingClientRect();
+    var x = clamp((e.clientX - r.left) / r.width), y = clamp((e.clientY - r.top) / r.height);
+    drag.el.style.left = (x * 100) + '%'; drag.el.style.top = (y * 100) + '%';
+    drag.x = x; drag.y = y;
+  });
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    var d = drag; drag = null;
+    if (d.moved) setPos(d.id, d.x, d.y);
+    else { S.selectedItemId = S.selectedItemId === d.id ? null : d.id; renderMain(); renderList(); scrollToItem(d.id); }
+  });
+  document.addEventListener('pointercancel', function () { drag = null; });
+  function clamp(v) { return Math.max(0, Math.min(1, v)); }
+  function scrollToItem(id) {
+    var card = document.querySelector('.item[data-id="' + id + '"]');
+    if (card && card.scrollIntoView) card.scrollIntoView({ block: 'nearest' });
+  }
+  function setPos(id, x, y) {
+    var it = itemById(id); if (!it) return;
+    it.x = clamp(x); it.y = clamp(y); it.updatedAt = Date.now();
+    put('items', it).then(render);
+  }
+
+  /* ---------- 物品動作 ---------- */
+  function takeOne(id) {
+    var it = itemById(id); if (!it) return;
+    var q = Number(it.qty) || 0;
+    if (q <= 1) return usedUp(id);
+    it.qty = Math.round((q - 1) * 100) / 100; it.updatedAt = Date.now();
+    put('items', it).then(render).then(function () { toast(it.name + ' 剩 ' + it.qty + ' ' + (it.unit || '')); });
+  }
+  function usedUp(id) {
+    var it = itemById(id); if (!it) return;
+    confirmModal('「' + it.name + '」用完了？標記點會從照片移除。', '用完了', function () {
+      it.status = 'used_up'; it.usedAt = Date.now(); it.updatedAt = Date.now();
+      if (S.selectedItemId === id) S.selectedItemId = null;
+      put('items', it).then(render);
+    });
+  }
+
+  /* ---------- 對話框 ---------- */
+  function openModal(html, onReady) {
+    var ov = document.createElement('div');
+    ov.className = 'overlay';
+    ov.innerHTML = '<div class="modal">' + html + '</div>';
+    document.body.appendChild(ov);
+    function close() { if (ov.parentNode) ov.parentNode.removeChild(ov); }
+    ov.addEventListener('click', function (e) { if (e.target === ov) close(); });
+    var cancel = ov.querySelector('[data-close]');
+    if (cancel) cancel.addEventListener('click', close);
+    if (onReady) onReady(ov, close);
+    return close;
+  }
+  function alertModal(msg) {
+    openModal('<p>' + esc(msg) + '</p><div class="modal-actions"><button class="primary" data-close>好</button></div>');
+  }
+  function confirmModal(msg, okText, onOk, danger) {
+    openModal('<p>' + esc(msg) + '</p><div class="modal-actions"><button data-close>取消</button>' +
+      '<button class="' + (danger ? 'danger' : 'primary') + '" id="m-ok">' + esc(okText) + '</button></div>',
+      function (ov, close) { ov.querySelector('#m-ok').addEventListener('click', function () { close(); onOk(); }); });
+  }
+
+  function zoneOptions(selected) {
+    var html = '';
+    S.fridges.slice().sort(byOrder).forEach(function (f) {
+      html += '<optgroup label="' + esc(f.name) + '">';
+      zonesOf(f.id).forEach(function (z) {
+        html += '<option value="' + z.id + '"' + (z.id === selected ? ' selected' : '') + '>' + esc(z.name) + '</option>';
+      });
+      html += '</optgroup>';
+    });
+    return html;
+  }
+
+  var CATS = ['', '肉類', '海鮮', '蔬菜', '水果', '乳製品', '蛋', '豆製品', '熟食剩菜', '飲料', '醬料', '冷凍食品', '其他'];
+  function itemForm(it) {
+    var isNew = !it;
+    it = it || { name: '', qty: 1, unit: '個', category: '', storedAt: todayStr(), expiresAt: '', note: '', zoneId: S.zoneId };
+    var html = '<h3>' + (isNew ? '新增物品' : '編輯物品') + '</h3>' +
+      '<div class="field"><label>名稱</label><input id="f-name" value="' + esc(it.name) + '" placeholder="例如：鮮奶"></div>' +
+      '<div class="row"><div class="field"><label>數量</label><input id="f-qty" type="number" inputmode="decimal" min="0" step="any" value="' + esc(it.qty) + '"></div>' +
+      '<div class="field"><label>單位</label><input id="f-unit" value="' + esc(it.unit) + '" placeholder="瓶、盒、包"></div></div>' +
+      '<div class="row"><div class="field"><label>放入日</label><input id="f-stored" type="date" value="' + esc(it.storedAt) + '"></div>' +
+      '<div class="field"><label>到期日</label><input id="f-exp" type="date" value="' + esc(it.expiresAt) + '"></div></div>' +
+      '<div class="row"><div class="field"><label>分類</label><select id="f-cat">' +
+      CATS.map(function (c) { return '<option' + (c === it.category ? ' selected' : '') + ' value="' + esc(c) + '">' + (c || '（不分類）') + '</option>'; }).join('') +
+      '</select></div><div class="field"><label>放在</label><select id="f-zone">' + zoneOptions(it.zoneId) + '</select></div></div>' +
+      '<div class="field"><label>備註</label><textarea id="f-note">' + esc(it.note) + '</textarea></div>' +
+      '<div class="modal-actions">' + (isNew ? '' : '<button class="danger left" id="f-del">刪除</button>') +
+      '<button data-close>取消</button><button class="primary" id="f-save">' + (isNew ? '新增並標位置' : '儲存') + '</button></div>';
+    openModal(html, function (ov, close) {
+      $('f-save').addEventListener('click', function () {
+        var name = $('f-name').value.trim();
+        if (!name) { $('f-name').focus(); return; }
+        var newZone = $('f-zone').value;
+        var moved = !isNew && newZone !== it.zoneId;
+        it.name = name;
+        it.qty = $('f-qty').value === '' ? null : Number($('f-qty').value);
+        it.unit = $('f-unit').value.trim();
+        it.storedAt = $('f-stored').value;
+        it.expiresAt = $('f-exp').value;
+        it.category = $('f-cat').value;
+        it.note = $('f-note').value.trim();
+        it.zoneId = newZone;
+        it.updatedAt = Date.now();
+        if (moved) { it.x = null; it.y = null; }
+        if (isNew) { it.id = uid(); it.status = 'in_stock'; it.createdAt = Date.now(); it.x = null; it.y = null; S.items.push(it); }
+        put('items', it).then(function () {
+          close();
+          S.zoneId = it.zoneId; S.selectedItemId = it.id;
+          if ((isNew || moved) && photoUrl(it.zoneId)) { S.placingItemId = it.id; render(); scrollToPhoto(); }
+          else render();
+        });
+      });
+      var delBtn = $('f-del');
+      if (delBtn) delBtn.addEventListener('click', function () {
+        close();
+        confirmModal('確定刪除「' + it.name + '」？這不會留下紀錄。', '刪除', function () {
+          S.items = S.items.filter(function (x) { return x.id !== it.id; });
+          S.selectedItemId = null;
+          del('items', it.id).then(render);
+        }, true);
+      });
+    });
+  }
+
+  var ZONE_TYPES = [['fridge', '冷藏'], ['freezer', '冷凍'], ['door', '門邊'], ['crisper', '蔬果盒']];
+  function zoneForm(z, fridgeId) {
+    var isNew = !z;
+    z = z || { name: '', fridgeId: fridgeId, type: 'fridge', hasPhoto: false };
+    var html = '<h3>' + (isNew ? '新增區域' : '編輯區域') + '</h3>' +
+      '<div class="field"><label>名稱</label><input id="z-name" value="' + esc(z.name) + '" placeholder="例如：冷藏第 2 層"></div>' +
+      '<div class="field"><label>類型</label><select id="z-type">' +
+      ZONE_TYPES.map(function (t) { return '<option value="' + t[0] + '"' + (t[0] === z.type ? ' selected' : '') + '>' + t[1] + '</option>'; }).join('') +
+      '</select></div>' +
+      '<div class="modal-actions">' + (isNew ? '' : '<button class="danger left" id="z-del">刪除區域</button>') +
+      (isNew ? '' : '<button id="z-up">往上移</button>') +
+      '<button data-close>取消</button><button class="primary" id="z-save">儲存</button></div>';
+    openModal(html, function (ov, close) {
+      $('z-save').addEventListener('click', function () {
+        var name = $('z-name').value.trim(); if (!name) return;
+        z.name = name; z.type = $('z-type').value;
+        if (isNew) {
+          z.id = uid();
+          z.order = zonesOf(z.fridgeId).reduce(function (m, x) { return Math.max(m, x.order || 0); }, 0) + 1;
+          S.zones.push(z); S.zoneId = z.id;
+        }
+        put('zones', z).then(function () { close(); render(); });
+      });
+      var up = $('z-up');
+      if (up) up.addEventListener('click', function () {
+        var list = zonesOf(z.fridgeId), i = list.indexOf(z);
+        if (i <= 0) return close();
+        var prev = list[i - 1], o = prev.order; prev.order = z.order; z.order = o;
+        if (prev.order === z.order) z.order -= 1;
+        Promise.all([put('zones', prev), put('zones', z)]).then(function () { close(); render(); });
+      });
+      var d = $('z-del');
+      if (d) d.addEventListener('click', function () {
+        var n = itemsOf(z.id).length;
+        close();
+        if (n) return alertModal('這個區域還有 ' + n + ' 件物品，請先把物品移到其他區域或標記用完。');
+        confirmModal('確定刪除「' + z.name + '」和它的照片？', '刪除', function () {
+          S.zones = S.zones.filter(function (x) { return x.id !== z.id; });
+          if (S.zoneId === z.id) S.zoneId = null;
+          Promise.all([del('zones', z.id), del('photos', z.id)]).then(function () { pickDefaultZone(); render(); });
+        }, true);
+      });
+    });
+  }
+
+  function fridgeForm(f) {
+    var isNew = !f;
+    f = f || { name: '' };
+    var html = '<h3>' + (isNew ? '新增冰箱' : '編輯冰箱') + '</h3>' +
+      '<div class="field"><label>名稱</label><input id="fr-name" value="' + esc(f.name) + '" placeholder="例如：小冷凍櫃"></div>' +
+      '<div class="modal-actions">' + (isNew ? '' : '<button class="danger left" id="fr-del">刪除冰箱</button>') +
+      '<button data-close>取消</button><button class="primary" id="fr-save">儲存</button></div>';
+    openModal(html, function (ov, close) {
+      $('fr-save').addEventListener('click', function () {
+        var name = $('fr-name').value.trim(); if (!name) return;
+        f.name = name;
+        var p = Promise.resolve();
+        if (isNew) {
+          f.id = uid();
+          f.order = S.fridges.reduce(function (m, x) { return Math.max(m, x.order || 0); }, 0) + 1;
+          S.fridges.push(f);
+          var z = { id: uid(), fridgeId: f.id, name: '上層', type: 'fridge', order: 1, hasPhoto: false };
+          S.zones.push(z); S.zoneId = z.id;
+          p = put('zones', z);
+        }
+        p.then(function () { return put('fridges', f); }).then(function () { close(); render(); });
+      });
+      var d = $('fr-del');
+      if (d) d.addEventListener('click', function () {
+        var zs = zonesOf(f.id);
+        var n = zs.reduce(function (s, z) { return s + itemsOf(z.id).length; }, 0);
+        close();
+        if (n) return alertModal('這台冰箱還有 ' + n + ' 件物品，請先移到其他地方或標記用完。');
+        confirmModal('確定刪除「' + f.name + '」和它的所有區域與照片？', '刪除', function () {
+          var ids = zs.map(function (z) { return z.id; });
+          S.zones = S.zones.filter(function (z) { return ids.indexOf(z.id) < 0; });
+          S.fridges = S.fridges.filter(function (x) { return x.id !== f.id; });
+          var ps = [del('fridges', f.id)];
+          ids.forEach(function (id) { ps.push(del('zones', id)); ps.push(del('photos', id)); });
+          Promise.all(ps).then(function () { pickDefaultZone(); render(); });
+        }, true);
+      });
+    });
+  }
+
+  /* ---------- 搜尋 ---------- */
+  $('search').addEventListener('input', function () {
+    var q = this.value.trim().toLowerCase();
+    var box = $('search-results');
+    if (!q) { box.style.display = 'none'; return; }
+    var hits = S.items.filter(function (i) {
+      return i.status === 'in_stock' &&
+        ((i.name || '').toLowerCase().indexOf(q) >= 0 || (i.note || '').toLowerCase().indexOf(q) >= 0 || (i.category || '').indexOf(q) >= 0);
+    }).slice(0, 30);
+    box.innerHTML = hits.length ? hits.map(function (i) {
+      return '<div data-hit="' + i.id + '"><b>' + esc(i.name) + '</b> <span class="muted">' +
+        esc(zoneLabel(zoneById(i.zoneId))) + ' · ' + esc(expText(i)) + '</span></div>';
+    }).join('') : '<div class="muted">找不到符合的物品</div>';
+    box.style.display = 'block';
+  });
+  $('search-results').addEventListener('click', function (e) {
+    var el = e.target.closest('[data-hit]'); if (!el) return;
+    $('search').value = ''; this.style.display = 'none'; $('search').blur();
+    gotoItem(el.getAttribute('data-hit'));
+  });
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('.search')) $('search-results').style.display = 'none';
+  });
+
+  /* ---------- 行事曆 .ics ---------- */
+  function downloadIcs(it) {
+    if (!it || !it.expiresAt) return;
+    var d = it.expiresAt.replace(/-/g, '');
+    var next = new Date(parseDay(it.expiresAt) + DAY);
+    var d2 = next.getFullYear() + pad(next.getMonth() + 1) + pad(next.getDate());
+    var stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+    var where = zoneLabel(zoneById(it.zoneId));
+    var ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//fridge-ipad//ZH', 'CALSCALE:GREGORIAN',
+      'BEGIN:VEVENT', 'UID:' + it.id + '@fridge-ipad', 'DTSTAMP:' + stamp,
+      'DTSTART;VALUE=DATE:' + d, 'DTEND;VALUE=DATE:' + d2,
+      'SUMMARY:' + icsEsc(it.name + ' 到期'), 'DESCRIPTION:' + icsEsc('放在：' + where),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(it.name + ' 明天到期'), 'TRIGGER:-PT15H', 'END:VALARM',
+      'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
+    saveFile(new Blob([ics], { type: 'text/calendar' }), it.name + '-到期.ics');
+    toast('打開下載的檔案，選「加入行事曆」；前一天早上 9 點會提醒');
+  }
+  function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+
+  function saveFile(blob, name) {
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 60000);
+  }
+
+  /* ---------- 備份與還原 ---------- */
+  function bufToB64(buf) {
+    var bytes = new Uint8Array(buf), bin = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) bin += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(bin);
+  }
+  function b64ToBuf(b64) {
+    var bin = atob(b64), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return bytes.buffer;
+  }
+  function buildBackup() {
+    return getAll('photos').then(function (photos) {
+      var data = {
+        app: 'fridge-ipad', schemaVersion: 1, exportedAt: new Date().toISOString(),
+        fridges: S.fridges, zones: S.zones, items: S.items,
+        photos: photos.map(function (p) {
+          return { zoneId: p.zoneId, type: p.type, w: p.w, h: p.h, size: p.size, takenAt: p.takenAt, data: bufToB64(p.data) };
+        })
+      };
+      var name = '冰箱備份-' + todayStr() + '.json';
+      return { blob: new Blob([JSON.stringify(data)], { type: 'application/json' }), name: name };
+    });
+  }
+  function markBackedUp() {
+    S.lastBackup = Date.now();
+    put('meta', { key: 'lastBackup', value: S.lastBackup }).then(renderBanner);
+  }
+
+  function settingsModal() {
+    var photoBytes = S.zones.reduce(function (s, z) { return s + (z.hasPhoto ? (z.photoSize || 0) : 0); }, 0);
+    var inStock = S.items.filter(function (i) { return i.status === 'in_stock'; }).length;
+    var last = S.lastBackup ? new Date(S.lastBackup) : null;
+    var html = '<h3>備份與設定</h3>' +
+      '<p>資料只存在這台 iPad。清除 Safari 資料、刪掉主畫面圖示或換機都會遺失，請定期匯出備份到「檔案」App 或 iCloud 雲端硬碟。</p>' +
+      '<p class="muted">目前 ' + inStock + ' 件物品、' + S.zones.length + ' 個區域，照片約 ' + (photoBytes / 1048576).toFixed(1) + ' MB。' +
+      '上次備份：' + (last ? (last.getMonth() + 1) + '/' + last.getDate() : '還沒有') + '。</p>' +
+      '<div class="modal-actions" style="justify-content:flex-start">' +
+      '<button class="primary left" id="s-export">匯出備份</button><button id="s-import">從備份還原</button>' +
+      '<button id="s-history">已用完的物品</button></div>' +
+      '<div class="modal-actions"><button data-close>關閉</button></div>';
+    openModal(html, function (ov, close) {
+      $('s-export').addEventListener('click', function () { close(); exportFlow(); });
+      $('s-import').addEventListener('click', function () { close(); $('file-import').click(); });
+      $('s-history').addEventListener('click', function () { close(); historyModal(); });
+    });
+  }
+
+  function exportFlow() {
+    toast('準備備份檔…', 1500);
+    buildBackup().then(function (b) {
+      var file = null;
+      try { file = new File([b.blob], b.name, { type: 'application/json' }); } catch (e) { file = null; }
+      var canShare = !!(file && navigator.canShare && navigator.canShare({ files: [file] }));
+      var html = '<h3>備份檔已準備好</h3><p>' + esc(b.name) + '（' + (b.blob.size / 1048576).toFixed(1) + ' MB）</p>' +
+        '<p class="muted">' + (canShare ? '按「分享」後選「儲存到檔案」，存到 iCloud 雲端硬碟最安全。' :
+          '按「下載」，檔案會存到「檔案」App 的「下載項目」，建議再移到 iCloud 雲端硬碟。') + '</p>' +
+        '<div class="modal-actions">' + (canShare ? '<button id="e-dl" class="left">改用下載</button>' : '') +
+        '<button data-close>取消</button><button class="primary" id="e-go">' + (canShare ? '分享' : '下載') + '</button></div>';
+      openModal(html, function (ov, close) {
+        function download() { saveFile(b.blob, b.name); markBackedUp(); close(); toast('備份已下載'); }
+        $('e-go').addEventListener('click', function () {
+          if (!canShare) return download();
+          navigator.share({ files: [file] }).then(function () { markBackedUp(); close(); toast('備份完成'); })
+            .catch(function (err) { if (err && err.name === 'AbortError') return; download(); });
+        });
+        var dl = $('e-dl'); if (dl) dl.addEventListener('click', download);
+      });
+    }).catch(function (e) { alertModal('備份失敗：' + (e && e.message ? e.message : e)); });
+  }
+
+  $('file-import').addEventListener('change', function () {
+    var file = this.files && this.files[0];
+    this.value = '';
+    if (!file) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var data;
+      try { data = JSON.parse(fr.result); } catch (e) { return alertModal('這不是有效的備份檔。'); }
+      if (!data || data.app !== 'fridge-ipad' || !data.fridges) return alertModal('這不是「我的冰箱」的備份檔。');
+      var n = (data.items || []).filter(function (i) { return i.status === 'in_stock'; }).length;
+      var when = data.exportedAt ? new Date(data.exportedAt) : null;
+      confirmModal('這份備份是 ' + (when ? when.getFullYear() + '/' + (when.getMonth() + 1) + '/' + when.getDate() : '未知日期') +
+        ' 匯出的，有 ' + n + ' 件物品。還原會「取代」這台 iPad 目前的所有資料，確定嗎？', '取代並還原', function () {
+        restore(data).then(function () { toast('還原完成'); })
+          .catch(function (e) { alertModal('還原失敗：' + (e && e.message ? e.message : e)); });
+      }, true);
+    };
+    fr.readAsText(file);
+  });
+  function restore(data) {
+    return clearAll().then(function () {
+      var ps = [];
+      (data.fridges || []).forEach(function (x) { ps.push(put('fridges', x)); });
+      (data.zones || []).forEach(function (x) { ps.push(put('zones', x)); });
+      (data.items || []).forEach(function (x) { ps.push(put('items', x)); });
+      (data.photos || []).forEach(function (p) {
+        ps.push(put('photos', { zoneId: p.zoneId, type: p.type, w: p.w, h: p.h, size: p.size, takenAt: p.takenAt, data: b64ToBuf(p.data) }));
+      });
+      return Promise.all(ps);
+    }).then(loadAll).then(function () { S.zoneId = null; S.selectedItemId = null; pickDefaultZone(); render(); });
+  }
+
+  function historyModal() {
+    var used = S.items.filter(function (i) { return i.status !== 'in_stock'; })
+      .sort(function (a, b) { return (b.usedAt || 0) - (a.usedAt || 0); }).slice(0, 50);
+    var html = '<h3>已用完的物品</h3>' + (used.length ? used.map(function (i) {
+      var d = i.usedAt ? new Date(i.usedAt) : null;
+      return '<div class="item" style="cursor:default"><div class="item-top"><span class="item-name">' + esc(i.name) + '</span>' +
+        '<button class="small" data-restore="' + i.id + '">放回冰箱</button></div><div class="muted">' +
+        (d ? (d.getMonth() + 1) + '/' + d.getDate() + ' 用完 · ' : '') + esc(zoneLabel(zoneById(i.zoneId))) + '</div></div>';
+    }).join('') : '<p class="muted">還沒有紀錄。</p>') + '<div class="modal-actions"><button data-close>關閉</button></div>';
+    openModal(html, function (ov, close) {
+      ov.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-restore]'); if (!b) return;
+        var it = itemById(b.getAttribute('data-restore'));
+        if (!zoneById(it.zoneId)) it.zoneId = S.zoneId;
+        it.status = 'in_stock'; it.qty = it.qty > 0 ? it.qty : 1; it.updatedAt = Date.now();
+        put('items', it).then(function () { close(); gotoItem(it.id); });
+      });
+    });
+  }
+
+  function pickDefaultZone() {
+    if (S.zoneId && zoneById(S.zoneId)) return;
+    var fs = S.fridges.slice().sort(byOrder);
+    for (var i = 0; i < fs.length; i++) { var zs = zonesOf(fs[i].id); if (zs.length) { S.zoneId = zs[0].id; return; } }
+    S.zoneId = null;
+  }
+
+  /* ---------- 啟動 ---------- */
+  function start() {
+    if (!window.indexedDB) { document.body.innerHTML = '<p style="padding:20px">這個瀏覽器不支援本機資料庫，無法使用。</p>'; return; }
+    openDB().then(loadAll).then(seedIfEmpty).then(function () {
+      pickDefaultZone(); render();
+      if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
+    }).catch(function (e) {
+      document.body.innerHTML = '<p style="padding:20px">資料庫開啟失敗：' + esc(e && e.message ? e.message : e) + '</p>';
+    });
+    if ('serviceWorker' in navigator && location.protocol === 'https:') {
+      navigator.serviceWorker.register('sw.js').catch(function () {});
+    }
+    // 跨過午夜或切回 App 時更新「快過期」
+    document.addEventListener('visibilitychange', function () { if (!document.hidden && db) render(); });
+  }
+  start();
+})();
+</script>
+</body>
+</html>
