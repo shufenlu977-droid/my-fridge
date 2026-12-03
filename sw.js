@@ -1,5 +1,5 @@
-// 離線快取：先回快取，同時在背景更新，下次開啟就是新版
-var CACHE = 'fridge-ipad-v2';
+// 離線快取：有網路時先抓最新版（所以一更新就看得到），沒網路時用快取
+var CACHE = 'fridge-ipad-v4';
 var FILES = ['./', './index.html', './manifest.webmanifest',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function (e) {
@@ -16,12 +16,11 @@ self.addEventListener('activate', function (e) {
 self.addEventListener('fetch', function (e) {
   if (e.request.method !== 'GET') return;
   e.respondWith(caches.open(CACHE).then(function (c) {
-    return c.match(e.request, { ignoreSearch: true }).then(function (hit) {
-      var net = fetch(e.request).then(function (res) {
-        if (res && res.ok) c.put(e.request, res.clone());
-        return res;
-      }).catch(function () { return hit; });
-      return hit || net;
+    return fetch(e.request, { cache: 'no-store' }).then(function (res) {
+      if (res && res.ok) c.put(e.request, res.clone());
+      return res;
+    }).catch(function () {
+      return c.match(e.request, { ignoreSearch: true });
     });
   }));
 });
