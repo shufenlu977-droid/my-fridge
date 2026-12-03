@@ -85,7 +85,8 @@
   .sp-row { display: flex; align-items: center; padding: 10px 0; border-bottom: 1px solid #eee; }
   .sp-row:last-child { border-bottom: 0; }
   .sp-row span { flex: 1; font-size: 17px; }
-  .sp-row button { margin-left: 6px; }
+  .sp-row { flex-wrap: wrap; }
+  .sp-row button { margin: 4px 0 4px 6px; }
   .pagetabs { display: flex; }
   .pagetabs button { min-height: 48px; font-size: 18px; padding: 0 18px; border-radius: 0; margin: 0; }
   .pagetabs button:first-child { border-radius: 12px 0 0 12px; }
@@ -292,7 +293,7 @@
   'use strict';
 
   /* ---------- 小工具 ---------- */
-  var APP_VERSION = '2026-12-03 v9';
+  var APP_VERSION = '2026-12-03 v11';
   var DAY = 86400000;
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -560,7 +561,7 @@
   }
 
   /* ---------- 物品表單（主畫面與編輯共用） ---------- */
-  var CATS = ['', '肉類', '海鮮', '蔬菜', '水果', '乳製品', '蛋', '豆製品', '熟食剩菜', '飲料', '醬料', '冷凍食品', '其他'];
+  var CATS = ['', '肉類', '海鮮', '蔬菜', '水果', '乳製品', '蛋', '豆製品', '熟食剩菜', '雜糧', '飲料', '醬料', '冷凍食品', '其他'];
   var UNITS = ['個', '瓶', '盒', '包', '袋', '罐', '條', '顆', '片', '份', '串', '把', '公斤', '克'];
 
   /* ---------- 放在哪裡：先選空間（名稱＋照片），再選那個空間的區 ---------- */
@@ -853,14 +854,10 @@
       });
       html += '</div>';
       var unplaced = zs.filter(function (z) { return z.rx == null && z.px == null; }).length;
-      if (!S.placing && unplaced) html += '<p class="muted">還有 ' + unplaced + ' 區沒有框在照片上，按「畫分區」就能用手指框出 1、2、3… 區。</p>';
+      if (!S.placing && unplaced) html += '<p class="muted">還有 ' + unplaced + ' 區沒有框在照片上，可到「🏠 新增空間」按「✏️ 畫分區」。</p>';
       else if (!S.placing) html += '<p class="muted">點照片上的框，或旁邊的區號，就會顯示那一區的東西。</p>';
-      html += '<div class="toolbar"><button class="small" data-act="fridge-photo">📷 重拍照片</button>' +
-        '<button class="small" data-act="place-all">✏️ 畫分區</button>' +
-        '<button class="small" data-act="manage">⚙️ 管理區域</button></div>';
     } else {
-      html += '<div class="empty-photo"><p>「' + esc(f.name) + '」還沒有照片。<br>拍一張整台' + kindName(f) + '的照片，再用手指在照片上框出 1、2、3… 區。</p>' +
-        '<button class="primary" data-act="fridge-photo">📷 拍或選照片</button> <button data-act="manage">⚙️ 管理區域</button></div>';
+      html += '<div class="empty-photo"><p>「' + esc(f.name) + '」還沒有照片。<br>請到「🏠 新增空間」按「📷 拍照片」，再框出 1、2、3… 區。</p></div>';
     }
     html += '</div></div><div class="vlist">';
 
@@ -912,7 +909,8 @@
       (i.note ? '<div class="muted">' + esc(i.note) + '</div>' : '') + '</div></div>';
     if (sel) {
       html += '<div class="item-actions">' +
-        '<button class="small" data-act="take" data-id="' + i.id + '">取出 1</button>' +
+        '<button class="small primary" data-act="take" data-id="' + i.id + '">拿取</button>' +
+        ((i.uses && i.uses.length) ? '<button class="small" data-act="uses" data-id="' + i.id + '">使用紀錄（' + i.uses.length + '）</button>' : '') +
         '<button class="small" data-act="used" data-id="' + i.id + '">用完了</button>' +
         '<button class="small" data-act="edit-item" data-id="' + i.id + '">編輯 / 換區</button>' +
         (i.expiresAt ? '<button class="small" data-act="ics" data-id="' + i.id + '">加到行事曆</button>' : '') +
@@ -923,19 +921,13 @@
 
   /* ---------- 🎤 語音輸入 ---------- */
   function micWrap(inputHtml, id) {
-    return inputHtml; // 這台 iPad 不支援網頁語音，已拿掉 🎤 按鈕
+    return '<div class="with-mic">' + inputHtml + '<button type="button" class="mic" data-mic="' + id + '" title="語音輸入">🎤</button></div>';
   }
   var rec = null;
   function micFallback(inp) {
-    // 主畫面 App：用系統的輸入框（一定會出現鍵盤，鍵盤上有 🎤）
-    if (isStandalone()) {
-      var v = window.prompt('請輸入名稱（可以按鍵盤左下角的 🎤 用說的）', inp.value || '');
-      if (v != null) inp.value = v.trim();
-      return;
-    }
-    // Safari：叫出鍵盤，用鍵盤上的麥克風
+    // 叫出鍵盤，用鍵盤左下角的麥克風說話
     try { inp.focus(); } catch (e) {}
-    toast('這台 iPad 的網頁不支援直接語音，請按鍵盤左下角的 🎤 說話', 4500);
+    toast('請按鍵盤左下角的 🎤 說出名稱', 4000);
   }
   document.addEventListener('click', function (e) {
     var b = e.target.closest('[data-mic]'); if (!b) return;
@@ -966,21 +958,6 @@
     var t = e.target;
     if (!t || !t.matches || !t.matches('input:not([type=file]):not([type=checkbox]), textarea')) return;
     if (document.activeElement !== t) { try { t.focus(); } catch (err) {} }
-    // 主畫面 App 的保險：如果鍵盤沒有跳出來，改用系統輸入框
-    if (isStandalone() && window.visualViewport) {
-      var h0 = window.visualViewport.height;
-      setTimeout(function () {
-        if (document.activeElement !== t && document.activeElement !== document.body) return;
-        if (window.visualViewport.height < h0 - 80) return; // 鍵盤有出來
-        var label = t.getAttribute('placeholder') || '請輸入';
-        var v = window.prompt(label, t.value || '');
-        if (v != null) {
-          t.value = t.type === 'number' ? (v.replace(/[^\d.]/g, '') || t.value) : v.trim();
-          t.dispatchEvent(new Event('input', { bubbles: true }));
-        }
-        try { t.blur(); } catch (err) {}
-      }, 900);
-    }
   }, true);
 
   /* ---------- 兩個頁面：放入 / 查看 ---------- */
@@ -1016,7 +993,8 @@
       case 'select': S.selectedItemId = S.selectedItemId === id ? null : id; renderViewer(); break;
       case 'big': bigPhoto(id); break;
       case 'edit-item': editItem(itemById(id)); break;
-      case 'take': takeOne(id); break;
+      case 'take': takeModal(id); break;
+      case 'uses': usesModal(id); break;
       case 'used': usedUp(id); break;
       case 'ics': downloadIcs(itemById(id)); break;
       case 'fridge-photo': takeFridgePhoto(S.fridgeId); break;
@@ -1025,6 +1003,8 @@
       case 'place-undo': undoDraw(); break;
       case 'place-done': finishDrawing(); break;
       case 'manage': manageModal(fridgeById(S.fridgeId)); break;
+      case 'sp-photo': takeFridgePhoto(id); break;
+      case 'sp-draw': S.viewList = false; S.zoneId = null; setPage('view', true); startDrawing(id, null); break;
       case 'sp-manage': S.fridgeId = id; manageModal(fridgeById(id)); break;
       case 'settings': settingsModal(); break;
     }
@@ -1163,24 +1143,71 @@
         var zs = zonesOf(f.id);
         var unplaced = zs.filter(function (z) { return z.rx == null; });
         if (unplaced.length === zs.length) {
+          S.viewList = false; S.zoneId = null; setPage('view', true);
           startDrawing(f.id, null);
           toast('照片好了！接著用手指框出每一區', 3500);
-        } else { toast('照片已更新；框的位置不對可按「畫分區」重畫'); renderViewer(); scrollToPhoto(); }
+        } else { toast('照片已更新；框的位置不對可按「✏️ 畫分區」重畫'); render(); }
       }).catch(function (e) { alertModal('照片儲存失敗：' + errMsg(e)); });
     });
   }
 
   /* ---------- 物品動作 ---------- */
-  function takeOne(id) {
+  // 拿取：選拿多少，扣掉數量並記錄
+  function addUse(it, amount) {
+    it.uses = it.uses || [];
+    it.uses.push({ at: Date.now(), amount: amount, left: it.qty });
+  }
+  function takeModal(id) {
     var it = itemById(id); if (!it) return;
-    var q = Number(it.qty) || 0;
-    if (q <= 1) return usedUp(id);
-    it.qty = Math.round((q - 1) * 100) / 100; it.updatedAt = Date.now();
-    put('items', it).then(render).then(function () { toast(it.name + ' 剩 ' + it.qty + ' ' + (it.unit || '')); });
+    var q = Number(it.qty) || 0, u = esc(it.unit || '');
+    var html = '<h3>拿取「' + esc(it.name) + '」</h3>' +
+      '<p class="muted">目前剩 ' + (q || 0) + ' ' + u + '</p>' +
+      '<div class="field"><label>這次拿多少</label><div class="qty-box"><button type="button" id="t-minus">−</button>' +
+      '<input id="t-qty" type="number" inputmode="decimal" min="0" step="any" value="' + (q && q < 1 ? q : 1) + '"><button type="button" id="t-plus">＋</button>' +
+      '<span style="align-self:center;margin-left:8px;flex:none">' + u + '</span></div></div>' +
+      '<div class="row" style="flex-wrap:wrap"><button class="small fixed" data-tq="0.5">半' + u + '</button><button class="small fixed" data-tq="1">1</button>' +
+      '<button class="small fixed" data-tq="2">2</button><button class="small fixed" data-tq="3">3</button>' +
+      (q ? '<button class="small fixed" data-tq="' + q + '">全部（' + q + '）</button>' : '') + '</div>' +
+      '<div class="modal-actions"><button data-close>取消</button><button class="primary" id="t-ok">拿出</button></div>';
+    openModal(html, function (ov, close) {
+      ov.addEventListener('click', function (e) {
+        var b = e.target.closest('[data-tq]'); if (b) $('t-qty').value = b.getAttribute('data-tq');
+      });
+      $('t-minus').addEventListener('click', function () { var v = Number($('t-qty').value) || 0; $('t-qty').value = Math.max(0, v - 1 < 0 ? 0 : v - 1); });
+      $('t-plus').addEventListener('click', function () { var v = Number($('t-qty').value) || 0; $('t-qty').value = v + 1; });
+      $('t-ok').addEventListener('click', function () {
+        var a = Number($('t-qty').value);
+        if (!(a > 0)) { toast('請選拿多少'); return; }
+        close();
+        var left = q ? Math.max(0, Math.round((q - a) * 100) / 100) : null;
+        it.qty = left; it.updatedAt = Date.now();
+        addUse(it, a);
+        if (left === 0) { it.status = 'used_up'; it.usedAt = Date.now(); if (S.selectedItemId === id) S.selectedItemId = null; }
+        put('items', it).then(render).then(function () {
+          toast('拿了 ' + a + ' ' + (it.unit || '') + (left === 0 ? '，' + it.name + ' 用完了' : left != null ? '，還剩 ' + left + ' ' + (it.unit || '') : ''), 3000);
+        });
+      });
+    });
+  }
+  function fmtTime(t) { var d = new Date(t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+  function usesModal(id) {
+    var it = itemById(id); if (!it) return;
+    var us = (it.uses || []).slice().reverse(), u = esc(it.unit || '');
+    var total = us.reduce(function (t, x) { return t + (Number(x.amount) || 0); }, 0);
+    var html = '<h3>「' + esc(it.name) + '」使用紀錄</h3>' +
+      '<p class="muted">放入：' + esc(it.storedAt || '') + '　共拿了 ' + Math.round(total * 100) / 100 + ' ' + u + '　目前剩 ' + (it.qty != null ? it.qty : '-') + ' ' + u + '</p>' +
+      (us.length ? us.map(function (x) {
+        return '<div class="sp-row"><span>' + fmtTime(x.at) + '</span><b>拿 ' + x.amount + ' ' + u + '</b><span class="muted" style="flex:none;margin-left:12px">剩 ' + (x.left != null ? x.left : '-') + '</span></div>';
+      }).join('') : '<p class="muted">還沒有紀錄。</p>') +
+      '<div class="modal-actions"><button class="primary" data-close>關閉</button></div>';
+    openModal(html);
   }
   function usedUp(id) {
     var it = itemById(id); if (!it) return;
     confirmModal('「' + it.name + '」用完了？', '用完了', function () {
+      var had = Number(it.qty) || 0;
+      it.qty = 0;
+      if (had) addUse(it, had);
       it.status = 'used_up'; it.usedAt = Date.now(); it.updatedAt = Date.now();
       if (S.selectedItemId === id) S.selectedItemId = null;
       put('items', it).then(render);
@@ -1258,7 +1285,9 @@
     var el = $('sp-list'); if (!el) return;
     el.innerHTML = sortedFridges().map(function (f) {
       return '<div class="sp-row"><span>' + kindIcon(f) + esc(f.name) + ' <span class="muted">' + zonesOf(f.id).length + ' 區</span></span>' +
-        '<button class="small" data-act="sp-manage" data-id="' + f.id + '">改名 / 管理區域</button></div>';
+        '<button class="small" data-act="sp-photo" data-id="' + f.id + '">📷 ' + (f.hasPhoto ? '重拍照片' : '拍照片') + '</button>' +
+        (f.hasPhoto ? '<button class="small" data-act="sp-draw" data-id="' + f.id + '">✏️ 畫分區</button>' : '') +
+        '<button class="small" data-act="sp-manage" data-id="' + f.id + '">⚙️ 管理區域</button></div>';
     }).join('');
   }
   function renderSpPhoto() {
