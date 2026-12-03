@@ -1,5 +1,5 @@
 // 離線快取：有網路時先抓最新版（所以一更新就看得到），沒網路時用快取
-var CACHE = 'fridge-ipad-v4';
+var CACHE = 'fridge-ipad-v5';
 var FILES = ['./', './index.html', './manifest.webmanifest',
   './apple-touch-icon.png', './icon-192.png', './icon-512.png'];
 self.addEventListener('install', function (e) {
