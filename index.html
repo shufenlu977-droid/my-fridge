@@ -38,13 +38,14 @@
     padding-right: 30px; }
 
   #app {
-    display: grid; height: 100%;
+    display: grid; min-height: 100%;
     grid-template-rows: auto auto 1fr;
     grid-template-columns: 1fr;
     grid-template-areas: "top" "banner" "page";
     padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
   }
   header {
+    position: -webkit-sticky; position: sticky; top: 0; z-index: 30;
     grid-area: top; display: flex; align-items: center; padding: 10px 14px;
     background: #fff; border-bottom: 1px solid #e4e1da;
   }
@@ -66,9 +67,10 @@
   .banner { margin: 10px 14px 0; padding: 10px 14px; border-radius: 10px; cursor: pointer; background: #fdf3e1; border: 1px solid #f0b54a; }
   .install-tip { margin: 10px 14px 0; padding: 10px 14px; border-radius: 10px; background: #e3eef9; border: 1px solid #9cc3e8; }
 
-  #left, #right { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+  #left, #right { padding: 14px; }
   #left, #right, #space { grid-area: page; }
-  #space { overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 14px; }
+  #space { padding: 14px; }
+  input, textarea { -webkit-user-select: text; user-select: text; }
   #left > div, #space > div { max-width: 640px; margin-left: auto; margin-right: auto; }
   body.page-add #right, body.page-add #space, body.page-view #left, body.page-view #space,
   body.page-space #left, body.page-space #right { display: none; }
@@ -257,7 +259,7 @@
 <div id="app">
   <header>
     <h1>我的冰箱</h1>
-    <div class="pagetabs"><button data-page="space">🏠 新增空間</button><button data-page="add">＋ 放入</button><button data-page="view">🔍 查看</button></div>
+    <div class="pagetabs"><button data-page="add">＋ 放入</button><button data-page="view">🔍 查看</button><button data-page="space">🏠 新增空間</button></div>
     <div class="search">
       <input id="search" type="search" placeholder="🔍 找東西，例如：鮮奶" autocomplete="off">
       <div id="search-results" class="search-results" style="display:none"></div>
@@ -485,6 +487,7 @@
     var file = this.files && this.files[0];
     this.value = '';
     var cb = photoCallback; photoCallback = null;
+    this.blur();
     if (file && cb) cb(file);
   });
   function savePhoto(key, p) {
@@ -906,6 +909,13 @@
     return html + '</div>';
   }
 
+  /* ---------- iPad：點文字框一定叫出鍵盤 ---------- */
+  document.addEventListener('touchend', function (e) {
+    var t = e.target;
+    if (!t || !t.matches || !t.matches('input:not([type=file]):not([type=checkbox]), textarea')) return;
+    if (document.activeElement !== t) { try { t.focus(); } catch (err) {} }
+  }, true);
+
   /* ---------- 兩個頁面：放入 / 查看 ---------- */
   function setPage(pg, keepSpace) {
     if (pg === 'view' && !keepSpace) { S.viewList = true; S.placing = null; }
@@ -934,7 +944,7 @@
         S.placing = null; S.viewList = false;
         if (S.fridgeId !== id) { S.fridgeId = id; var zz = zoneById(S.zoneId); if (!zz || zz.fridgeId !== id) S.zoneId = null; S.selectedItemId = null; }
         S.zoneId = null; S.openedZone = null; renderViewer(); window.scrollTo(0, 0); $('right').scrollTop = 0; break;
-      case 'space-list': S.placing = null; S.viewList = true; renderViewer(); $('right').scrollTop = 0; break;
+      case 'space-list': S.placing = null; S.viewList = true; renderViewer(); window.scrollTo(0, 0); break;
       case 'goto': gotoItem(id); break;
       case 'select': S.selectedItemId = S.selectedItemId === id ? null : id; renderViewer(); break;
       case 'big': bigPhoto(id); break;
@@ -1449,6 +1459,7 @@
   }
 
   $('file-import').addEventListener('change', function () {
+    this.blur();
     var file = this.files && this.files[0];
     this.value = '';
     if (!file) return;
