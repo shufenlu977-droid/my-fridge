@@ -117,6 +117,25 @@
   .chip.on small { color: #dceafa; }
   .chip .cnt { font-size: 11px; }
 
+  .spcards { display: flex; flex-wrap: wrap; }
+  .spcard { width: 150px; border: 2px solid #c9c6bf; border-radius: 12px; padding: 6px; margin: 0 10px 10px 0; text-align: center; cursor: pointer; background: #fff; }
+  .spcard img, .spcard .noph { width: 100%; height: 120px; object-fit: cover; border-radius: 8px; display: block; background: #e9e7e2; }
+  .spcard .noph { display: flex; align-items: center; justify-content: center; font-size: 44px; }
+  .spcard .nm { font-weight: 600; margin-top: 6px; font-size: 16px; }
+  .spcards.big .spcard { width: 220px; }
+  .spcards.big .spcard img, .spcards.big .spcard .noph { height: 200px; }
+  .spcards.big .spcard .nm { font-size: 18px; }
+  .spcard.on { border-color: #2e7dc4; background: #e3eef9; }
+  .pick-head { display: flex; align-items: center; font-size: 18px; }
+  .pick-head b { flex: 1; }
+  .pick-photo { position: relative; display: inline-block; max-width: 100%; border-radius: 8px; overflow: hidden; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .pick-photo img { display: block; max-width: 100%; max-height: 340px; }
+  .pick-photo .zrect span { font-size: 22px; }
+  .pick-photo .zrect.sel span { font-size: 28px; }
+  .pick-photo .zrect, .pick-photo .zmark { cursor: pointer; }
+  .pick-photo .zrect.sel, .pick-photo .zmark.sel { -webkit-animation: none; animation: none; }
+  .picked { margin-top: 4px; font-weight: 700; color: #1d7a3a; }
+  .picked.no { color: #b9650a; }
   .qty-box { display: flex; }
   .qty-box button { width: 48px; padding: 0; font-size: 22px; flex: none; }
   .qty-box input { text-align: center; margin: 0 6px; }
@@ -132,7 +151,7 @@
   .tabs button { margin: 0 8px 6px 0; }
   .tabs button.on { background: #1f1f1f; border-color: #1f1f1f; color: #fff; font-weight: 600; }
   .photo-area { text-align: center; }
-  .photo-wrap { position: relative; display: inline-block; max-width: 100%; border-radius: 10px; overflow: hidden; background: #e9e7e2; vertical-align: top; }
+  .photo-wrap { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; position: relative; display: inline-block; max-width: 100%; border-radius: 10px; overflow: hidden; background: #e9e7e2; vertical-align: top; }
   .photo-wrap img { display: block; max-width: 100%; max-height: 64vh; width: auto; height: auto; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .photo-wrap.placing { outline: 4px dashed #2e7dc4; outline-offset: -4px; cursor: crosshair; touch-action: none; }
   .zrect { position: absolute; border: 3px solid #e53935; border-radius: 6px; box-shadow: 0 0 0 1px rgba(255,255,255,.7); }
@@ -173,7 +192,7 @@
   @-webkit-keyframes fl { 50% { background: #cfe3f7; } }
   @keyframes fl { 50% { background: #cfe3f7; } }
   .item-top { display: flex; align-items: center; }
-  .item-thumb { width: 52px; height: 52px; border-radius: 8px; object-fit: cover; margin-right: 10px; flex: none; background: #e9e7e2; }
+  .item-thumb { width: 64px; height: 64px; border-radius: 8px; object-fit: cover; margin-right: 10px; flex: none; background: #e9e7e2; }
   .item-name { font-weight: 600; font-size: 17px; }
   .item-body { flex: 1; min-width: 0; }
   .item-actions { display: flex; margin-top: 8px; flex-wrap: wrap; }
@@ -238,7 +257,7 @@
 <div id="app">
   <header>
     <h1>我的冰箱</h1>
-    <div class="pagetabs"><button data-page="add">＋ 放入</button><button data-page="view">🔍 查看</button><button data-page="space">🏠 新增空間</button></div>
+    <div class="pagetabs"><button data-page="space">🏠 新增空間</button><button data-page="add">＋ 放入</button><button data-page="view">🔍 查看</button></div>
     <div class="search">
       <input id="search" type="search" placeholder="🔍 找東西，例如：鮮奶" autocomplete="off">
       <div id="search-results" class="search-results" style="display:none"></div>
@@ -432,14 +451,8 @@
     return zs;
   }
   function seedIfEmpty() {
-    if (S.fridges.length) return Promise.resolve();
-    var f = { id: uid(), name: '廚房冰箱', order: 1 };
-    var zs = newZones(f.id, 5);
-    return put('fridges', f).then(function () {
-      return Promise.all(zs.map(function (z) { return put('zones', z); }));
-    }).then(loadAll);
+    return Promise.resolve(); // 新版：不自動建立，請使用者先「新增空間」
   }
-
   /* ---------- 照片縮圖 ---------- */
   function resizeImage(file, maxSide) {
     return new Promise(function (resolve, reject) {
@@ -535,27 +548,64 @@
   var CATS = ['', '肉類', '海鮮', '蔬菜', '水果', '乳製品', '蛋', '豆製品', '熟食剩菜', '飲料', '醬料', '冷凍食品', '其他'];
   var UNITS = ['個', '瓶', '盒', '包', '袋', '罐', '條', '顆', '片', '份', '串', '把', '公斤', '克'];
 
-  function zoneChipsHtml(selected, withCount) {
-    var html = '';
-    sortedFridges().forEach(function (f) {
-      if (!zonesOf(f.id).length) return;
-      html += '<div class="zgroup"><div class="zgroup-name">' + kindIcon(f) + esc(f.name) + '</div><div class="chips">';
-      zonesOf(f.id).forEach(function (z, idx) {
-        var n = withCount ? itemsOf(z.id).length : 0;
-        html += '<div class="chip' + (z.id === selected ? ' on' : '') + '" data-zchip="' + z.id + '"><b>' + (idx + 1) + '</b>' +
-          (z.name ? '<small>' + esc(z.name) + '</small>' : '') + (n ? '<span class="cnt">' + n + ' 件</span>' : '') + '</div>';
+  /* ---------- 放在哪裡：先選空間（名稱＋照片），再選那個空間的區 ---------- */
+  function renderPicker(p, st) {
+    var el = $(p + '-zones'); if (!el) return;
+    var fs = sortedFridges();
+    if (!fs.length) {
+      el.innerHTML = '<div class="muted" style="margin-bottom:8px">還沒有冰箱或儲物空間，請先新增。</div><button class="primary" data-page="space">🏠 去新增空間</button>';
+      return;
+    }
+    var z = zoneById(st.zoneId);
+    if (z && !st.spaceId) st.spaceId = z.fridgeId;
+    var f = fridgeById(st.spaceId);
+    var html;
+    if (!f || st.pickSpace) {
+      html = '<div class="muted" style="margin-bottom:6px">① 先點要放進哪一個空間</div><div class="spcards">';
+      fs.forEach(function (x) {
+        html += '<div class="spcard' + (f && x.id === f.id ? ' on' : '') + '" data-spchip="' + x.id + '">' +
+          (x.hasPhoto ? '<img data-ph="fridge:' + x.id + '">' : '<div class="noph">' + (x.kind === 'storage' ? '📦' : '🧊') + '</div>') +
+          '<div class="nm">' + esc(x.name) + '</div></div>';
       });
-      html += '</div></div>';
-    });
-    return html;
+      html += '</div>';
+    } else {
+      var zs = zonesOf(f.id);
+      html = '<div class="pick-head"><b>' + kindIcon(f) + esc(f.name) + '</b>' +
+        (fs.length > 1 ? '<button type="button" class="small" data-spback="1">← 換空間</button>' : '') + '</div>';
+      if (!zs.length) {
+        html += '<div class="muted">這個空間還沒有分區，請到「🔍 查看」按「✏️ 畫分區」。</div>';
+      } else {
+        html += '<div class="muted" style="margin:4px 0 6px">② 點照片上的框或下面的號碼，選第幾區</div>';
+        if (f.hasPhoto) {
+          html += '<div style="text-align:center"><div class="pick-photo"><img data-ph="fridge:' + f.id + '">';
+          zs.forEach(function (zz, idx) {
+            var on = zz.id === st.zoneId;
+            if (zz.rx != null) html += '<div class="zrect' + (on ? ' sel' : '') + '" data-zchip="' + zz.id + '" style="left:' + (zz.rx * 100) + '%;top:' + (zz.ry * 100) +
+              '%;width:' + (zz.rw * 100) + '%;height:' + (zz.rh * 100) + '%"><span>' + (idx + 1) + '</span></div>';
+            else if (zz.px != null) html += '<div class="zmark' + (on ? ' sel' : '') + '" data-zchip="' + zz.id + '" style="left:' + (zz.px * 100) + '%;top:' + (zz.py * 100) + '%">' + (idx + 1) + '</div>';
+          });
+          html += '</div></div>';
+        }
+        html += '<div class="chips" style="margin-top:8px">';
+        zs.forEach(function (zz, idx) {
+          html += '<div class="chip' + (zz.id === st.zoneId ? ' on' : '') + '" data-zchip="' + zz.id + '"><b>' + (idx + 1) + '</b>' +
+            (zz.name ? '<small>' + esc(zz.name) + '</small>' : '') + '</div>';
+        });
+        html += '</div>';
+        var sz = zoneById(st.zoneId);
+        html += sz && sz.fridgeId === f.id ? '<div class="picked">✅ 放在：' + esc(zoneLabel(sz)) + '</div>' : '<div class="picked no">還沒選第幾區</div>';
+      }
+    }
+    el.innerHTML = html;
+    hydrate(el);
   }
 
   function itemFieldsHtml(p, it) {
     var units = UNITS.slice();
     if (it.unit && units.indexOf(it.unit) < 0) units.unshift(it.unit);
-    return '<div class="field"><div class="ph-box" id="' + p + '-phbox"></div></div>' +
+    return '<div class="field"><label>放在哪裡</label><div id="' + p + '-zones"></div></div>' +
+      '<div class="field"><div class="ph-box" id="' + p + '-phbox"></div></div>' +
       '<div class="field"><label>名稱</label><input id="' + p + '-name" value="' + esc(it.name) + '" placeholder="例如：鮮奶、雞腿、高麗菜"></div>' +
-      '<div class="field"><label>放在哪一區</label><div id="' + p + '-zones">' + zoneChipsHtml(it.zoneId) + '</div></div>' +
       '<div class="field"><label>到期日</label>' + expPickerHtml(p, it.expiresAt) + '</div>' +
       '<div class="field row"><div><label class="muted">數量</label><div class="qty-box"><button type="button" id="' + p + '-minus">−</button>' +
       '<input id="' + p + '-qty" type="number" inputmode="decimal" min="0" step="any" value="' + esc(it.qty) + '"><button type="button" id="' + p + '-plus">＋</button></div></div>' +
@@ -582,6 +632,7 @@
 
   function bindItemForm(p, st, root, onZone) {
     renderPhotoBox(p, st);
+    renderPicker(p, st);
     bindExp(p);
     root.addEventListener('click', function (e) {
       var ph = e.target.closest('[data-phact]');
@@ -601,12 +652,23 @@
         }
         return;
       }
+      var spc = e.target.closest('[data-spchip]');
+      if (spc && root.contains(spc)) {
+        var nf = spc.getAttribute('data-spchip');
+        if (nf !== st.spaceId) {
+          st.spaceId = nf;
+          var nz = zonesOf(nf);
+          st.zoneId = nz.length === 1 ? nz[0].id : null;
+        }
+        st.pickSpace = false; renderPicker(p, st);
+        if (st.zoneId && onZone) onZone(st.zoneId);
+        return;
+      }
+      if (e.target.closest('[data-spback]')) { st.pickSpace = true; renderPicker(p, st); return; }
       var chip = e.target.closest('[data-zchip]');
       if (chip && root.contains(chip)) {
         st.zoneId = chip.getAttribute('data-zchip');
-        Array.prototype.forEach.call(root.querySelectorAll('[data-zchip]'), function (c) {
-          c.classList.toggle('on', c.getAttribute('data-zchip') === st.zoneId);
-        });
+        renderPicker(p, st);
         if (onZone) onZone(st.zoneId);
       }
     });
@@ -622,7 +684,8 @@
   function saveItemForm(p, st, it, isNew) {
     var name = $(p + '-name').value.trim();
     if (!name) { $(p + '-name').focus(); toast('請輸入名稱'); return null; }
-    if (!st.zoneId || !zoneById(st.zoneId)) { toast('請選放在哪一區'); return null; }
+    var cz = zoneById(st.zoneId);
+    if (!cz || (st.spaceId && cz.fridgeId !== st.spaceId)) { toast('請選放在哪個空間的第幾區'); var zel = $(p + '-zones'); if (zel && zel.scrollIntoView) zel.scrollIntoView({ block: 'center' }); return null; }
     it.name = name;
     it.qty = $(p + '-qty').value === '' ? null : Number($(p + '-qty').value);
     it.unit = $(p + '-unit').value;
@@ -652,15 +715,16 @@
     addState = { zoneId: S.zoneId, newPhoto: null, removePhoto: false, hadPhoto: false };
     var it = { name: '', qty: 1, unit: '個', category: '', expiresAt: '', note: '', zoneId: S.zoneId };
     var panel = $('add-panel');
-    panel.innerHTML = '<h2>＋ 新增物品</h2>' + itemFieldsHtml('a', it) +
-      '<button class="primary big" id="a-save">放進冰箱</button>';
-    bindItemForm('a', addState, panel, function (zid) { selectZone(zid, true); });
+    panel.innerHTML = '<div id="a-root"><h2>＋ 新增物品</h2>' + itemFieldsHtml('a', it) +
+      '<button class="primary big" id="a-save">放進去</button></div>';
+    bindItemForm('a', addState, $('a-root'), function (zid) { selectZone(zid, true); }); // 每次用新的元素，避免重複綁定
   }
   // 冰箱/區域有變動時，只重畫新增表單的區域選項（不清掉正在輸入的字）
   function refreshAddZones() {
     if (!addState) return;
-    if (!zoneById(addState.zoneId)) addState.zoneId = S.zoneId;
-    $('a-zones').innerHTML = zoneChipsHtml(addState.zoneId);
+    if (addState.spaceId && !fridgeById(addState.spaceId)) { addState.spaceId = null; addState.zoneId = null; }
+    if (addState.zoneId && !zoneById(addState.zoneId)) addState.zoneId = null;
+    renderPicker('a', addState);
   }
   document.addEventListener('click', function (e) {
     if (!e.target.closest('#a-save')) return;
@@ -685,7 +749,7 @@
     var z = zoneById(zid); if (!z) return;
     if (S.zoneId !== zid) S.selectedItemId = null;
     S.zoneId = zid; S.fridgeId = z.fridgeId;
-    if (!fromForm && addState) { addState.zoneId = zid; refreshAddZones(); }
+    if (!fromForm && addState) { addState.zoneId = zid; addState.spaceId = z.fridgeId; addState.pickSpace = false; refreshAddZones(); }
     renderViewer();
   }
 
@@ -728,13 +792,25 @@
 
   function renderViewer() {
     var f = fridgeById(S.fridgeId);
-    if (!f) { var fs = sortedFridges(); f = fs[0]; S.fridgeId = f ? f.id : null; }
-    var html = '<div id="due">' + dueHtml() + '</div><div class="panel"><div class="tabs">';
-    sortedFridges().forEach(function (x) {
-      html += '<button class="' + (f && x.id === f.id ? 'on' : '') + '" data-act="fridge" data-id="' + x.id + '">' + kindIcon(x) + esc(x.name) + '</button>';
-    });
-    html += '<button class="small" data-page="space">＋ 新增冰箱 / 儲物空間</button></div>';
-    if (!f) { $('right').innerHTML = html + '</div>'; return; }
+    var html = '<div id="due">' + dueHtml() + '</div><div class="panel">';
+    // 第一步：列出所有空間
+    if (S.viewList || !f) {
+      var fs = sortedFridges();
+      html += '<h2>所有空間</h2>';
+      if (!fs.length) html += '<p class="muted">還沒有冰箱或儲物空間，請到「🏠 新增空間」建立。</p>';
+      html += '<div class="spcards big">';
+      fs.forEach(function (x) {
+        var n = zonesOf(x.id).reduce(function (t, z) { return t + itemsOf(z.id).length; }, 0);
+        html += '<div class="spcard" data-act="open-space" data-id="' + x.id + '">' +
+          (x.hasPhoto ? '<img data-ph="fridge:' + x.id + '">' : '<div class="noph">' + (x.kind === 'storage' ? '📦' : '🧊') + '</div>') +
+          '<div class="nm">' + kindIcon(x) + esc(x.name) + '</div><div class="muted">' + n + ' 件</div></div>';
+      });
+      $('right').innerHTML = html + '</div></div>';
+      hydrate($('right'));
+      return;
+    }
+    html += '<div class="pick-head" style="margin-bottom:10px"><button class="small" data-act="space-list">← 所有空間</button>' +
+      '<b style="margin-left:12px;font-size:20px">' + kindIcon(f) + esc(f.name) + '</b></div>';
     var zs = zonesOf(f.id);
     var selZ = zoneById(S.zoneId);
     if (selZ && selZ.fridgeId !== f.id) selZ = null;
@@ -794,12 +870,18 @@
       html += '<div class="stage"><div class="zone-box' + anim + '">';
       html += '<div class="inner"><div class="zone-title"><span class="badge">' + zoneNum(selZ) + '</span><span>' + esc(zoneTitle(selZ)) +
         '</span><span class="sp"></span><span class="muted">' + items.length + ' 件</span></div>';
-      if (!items.length) html += '<p class="muted">這一區還沒有東西，用左邊「新增物品」放進來。</p>';
+      if (!items.length) html += '<p class="muted">這一區還沒有東西，可以到「＋ 放入」放進來。</p>';
       items.forEach(function (i) { html += itemCardHtml(i); });
       html += '</div></div></div>';
     } else {
+      // 沒選區：列出這個空間所有東西（照片＋名稱），依區分組
       var total = zs.reduce(function (s, z) { return s + itemsOf(z.id).length; }, 0);
-      html += '<p class="muted">這個' + kindName(f) + '共 ' + total + ' 件，點一個區號看裡面有什麼。</p>';
+      html += '<p class="muted">共 ' + total + ' 件。點照片上的框或號碼，只看那一區。</p>';
+      zs.forEach(function (z) {
+        var its = itemsOf(z.id); if (!its.length) return;
+        html += '<div class="zone-title" style="font-size:17px"><span class="badge">' + zoneNum(z) + '</span><span>' + esc(zoneTitle(z)) + '</span></div>';
+        its.forEach(function (i) { html += itemCardHtml(i); });
+      });
     }
     html += '</div></div></div>';
     $('right').innerHTML = html;
@@ -825,7 +907,9 @@
   }
 
   /* ---------- 兩個頁面：放入 / 查看 ---------- */
-  function setPage(pg) {
+  function setPage(pg, keepSpace) {
+    if (pg === 'view' && !keepSpace) { S.viewList = true; S.placing = null; }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); // 收起鍵盤
     document.body.className = 'page-' + pg;
     Array.prototype.forEach.call(document.querySelectorAll('[data-page]'), function (b) {
       b.classList.toggle('on', b.getAttribute('data-page') === pg);
@@ -845,8 +929,12 @@
     var act = el.getAttribute('data-act'), id = el.getAttribute('data-id');
     if (el.closest('.item-actions') || act === 'big') e.stopPropagation();
     switch (act) {
-      case 'zone': S.placing = null; selectZone(id, false); showZoneBox(); break;
-      case 'fridge': S.placing = null; S.fridgeId = id; renderViewer(); break;
+      case 'zone': S.placing = null; if (S.zoneId === id && !S.viewList) { S.zoneId = null; renderViewer(); } else { selectZone(id, false); showZoneBox(); } break;
+      case 'open-space':
+        S.placing = null; S.viewList = false;
+        if (S.fridgeId !== id) { S.fridgeId = id; var zz = zoneById(S.zoneId); if (!zz || zz.fridgeId !== id) S.zoneId = null; S.selectedItemId = null; }
+        S.zoneId = null; S.openedZone = null; renderViewer(); window.scrollTo(0, 0); $('right').scrollTop = 0; break;
+      case 'space-list': S.placing = null; S.viewList = true; renderViewer(); $('right').scrollTop = 0; break;
       case 'goto': gotoItem(id); break;
       case 'select': S.selectedItemId = S.selectedItemId === id ? null : id; renderViewer(); break;
       case 'big': bigPhoto(id); break;
@@ -878,7 +966,7 @@
 
   function gotoItem(id) {
     var it = itemById(id); if (!it) return;
-    setPage('view');
+    S.viewList = false; setPage('view', true);
     var z = zoneById(it.zoneId); if (!z) return;
     S.placing = null; S.selectedItemId = id;
     selectZone(z.id, false);
@@ -1081,7 +1169,7 @@
     var html = '<div class="panel add-panel"><h2>🏠 新增冰箱或儲物空間</h2>' +
       '<div class="field"><label>是哪一種</label><div class="kind-pick">' +
       '<button data-kind="fridge" class="on">🧊 冰箱</button><button data-kind="storage">📦 儲物空間</button></div></div>' +
-      '<div class="field"><label>名稱</label><input id="sp-name" placeholder="例如：客廳冰箱、儲藏室架子"></div>' +
+      '<div class="field"><label>名稱（可不填，之後可改）</label><input id="sp-name" placeholder="例如：客廳冰箱、儲藏室架子"></div>' +
       
       '<div class="field"><label>照片（整個拍一張就好，分區等一下在照片上用手指框）</label><div id="sp-ph"></div></div>' +
       '<button class="primary big" id="sp-save">建立，接著在照片上框出分區</button></div>';
@@ -1123,7 +1211,11 @@
   });
   function createSpace() {
     var name = $('sp-name').value.trim();
-    if (!name) { $('sp-name').focus(); toast('請輸入名稱'); return; }
+    if (!name) { // 沒打名稱就自動取名，不跳出鍵盤
+      var same = S.fridges.filter(function (x) { return (x.kind || 'fridge') === sp.kind; }).length;
+      name = (sp.kind === 'storage' ? '儲物空間 ' : '冰箱 ') + (same + 1);
+    }
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     $('sp-save').disabled = true;
     var f = { id: uid(), name: name, kind: sp.kind, order: S.fridges.reduce(function (m, x) { return Math.max(m, x.order || 0); }, 0) + 1 };
     var ph = sp.photo;
@@ -1138,7 +1230,7 @@
       S.placing = f.hasPhoto ? { fridgeId: f.id, queue: [], drawn: [], auto: true } : null;
       if (sp.previewUrl) URL.revokeObjectURL(sp.previewUrl);
       sp = null;
-      setPage('view'); render();
+      S.viewList = false; setPage('view', true); render();
       toast(f.hasPhoto ? '已建立「' + name + '」，請用手指在照片上框出第 1 區、第 2 區…' : '已建立「' + name + '」，可以按「拍或選照片」', 3500);
     }).catch(function (err) { $('sp-save').disabled = false; alertModal('建立失敗：' + errMsg(err)); });
   }
@@ -1200,7 +1292,6 @@
       $('mg-delf').addEventListener('click', function () {
         var n = zs.reduce(function (s, z) { return s + itemsOf(z.id).length; }, 0);
         if (n) return alertModal('這個' + kindName(f) + '還有 ' + n + ' 件物品，請先移到其他地方或標記用完。');
-        if (S.fridges.length <= 1) return alertModal('至少要留一個冰箱或儲物空間。');
         close();
         confirmModal('確定刪除「' + f.name + '」和它的照片、所有區域？', '刪除', function () {
           var ids = zs.map(function (z) { return z.id; });
@@ -1423,7 +1514,7 @@
   function start() {
     if (!window.indexedDB) { document.body.innerHTML = '<p style="padding:20px">這個瀏覽器不支援本機資料庫，無法使用。</p>'; return; }
     openDB().then(loadAll).then(seedIfEmpty).then(function () {
-      pickDefaultZone(); renderAddForm(); setPage('add'); render();
+      pickDefaultZone(); renderAddForm(); setPage(S.fridges.length ? 'add' : 'space'); render();
       if (navigator.storage && navigator.storage.persist) { navigator.storage.persist().catch(function () {}); }
     }).catch(function (e) {
       document.body.innerHTML = '<p style="padding:20px">資料庫開啟失敗：' + esc(errMsg(e)) + '</p>';
