@@ -138,6 +138,10 @@
   .pick-photo .zrect.sel, .pick-photo .zmark.sel { -webkit-animation: none; animation: none; }
   .picked { margin-top: 4px; font-weight: 700; color: #1d7a3a; }
   .picked.no { color: #b9650a; }
+  .with-mic { display: flex; }
+  .with-mic input { flex: 1; }
+  .mic { flex: none; width: 52px; margin-left: 8px; padding: 0; font-size: 24px; }
+  .mic.on { background: #c0392b; border-color: #c0392b; -webkit-animation: pulse 1s infinite; animation: pulse 1s infinite; }
   .qty-box { display: flex; }
   .qty-box button { width: 48px; padding: 0; font-size: 22px; flex: none; }
   .qty-box input { text-align: center; margin: 0 6px; }
@@ -258,7 +262,7 @@
 <body>
 <div id="app">
   <header>
-    <h1>我的冰箱</h1>
+    <h1>我的冰箱 <small id="ver" style="font-size:11px;color:#9a968e;font-weight:400"></small></h1>
     <div class="pagetabs"><button data-page="add">＋ 放入</button><button data-page="view">🔍 查看</button><button data-page="space">🏠 新增空間</button></div>
     <div class="search">
       <input id="search" type="search" placeholder="🔍 找東西，例如：鮮奶" autocomplete="off">
@@ -281,6 +285,7 @@
   'use strict';
 
   /* ---------- 小工具 ---------- */
+  var APP_VERSION = '2026-12-03 v8';
   var DAY = 86400000;
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -608,7 +613,7 @@
     if (it.unit && units.indexOf(it.unit) < 0) units.unshift(it.unit);
     return '<div class="field"><label>放在哪裡</label><div id="' + p + '-zones"></div></div>' +
       '<div class="field"><div class="ph-box" id="' + p + '-phbox"></div></div>' +
-      '<div class="field"><label>名稱</label><input id="' + p + '-name" value="' + esc(it.name) + '" placeholder="例如：鮮奶、雞腿、高麗菜"></div>' +
+      '<div class="field"><label>名稱</label>' + micWrap('<input id="' + p + '-name" value="' + esc(it.name) + '" placeholder="例如：鮮奶、雞腿、高麗菜">', p + '-name') + '</div>' +
       '<div class="field"><label>到期日</label>' + expPickerHtml(p, it.expiresAt) + '</div>' +
       '<div class="field row"><div><label class="muted">數量</label><div class="qty-box"><button type="button" id="' + p + '-minus">−</button>' +
       '<input id="' + p + '-qty" type="number" inputmode="decimal" min="0" step="any" value="' + esc(it.qty) + '"><button type="button" id="' + p + '-plus">＋</button></div></div>' +
@@ -909,11 +914,66 @@
     return html + '</div>';
   }
 
+  /* ---------- 🎤 語音輸入 ---------- */
+  function micWrap(inputHtml, id) {
+    return '<div class="with-mic">' + inputHtml + '<button type="button" class="mic" data-mic="' + id + '" title="語音輸入">🎤</button></div>';
+  }
+  var rec = null;
+  function micFallback(inp) {
+    // 主畫面 App：用系統的輸入框（一定會出現鍵盤，鍵盤上有 🎤）
+    if (isStandalone()) {
+      var v = window.prompt('請輸入名稱（可以按鍵盤左下角的 🎤 用說的）', inp.value || '');
+      if (v != null) inp.value = v.trim();
+      return;
+    }
+    // Safari：叫出鍵盤，用鍵盤上的麥克風
+    try { inp.focus(); } catch (e) {}
+    toast('這台 iPad 的網頁不支援直接語音，請按鍵盤左下角的 🎤 說話', 4500);
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-mic]'); if (!b) return;
+    var inp = $(b.getAttribute('data-mic')); if (!inp) return;
+    if (rec) { try { rec.stop(); } catch (err) {} return; }
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR || isStandalone()) return micFallback(inp);
+    var r, got = false;
+    try { r = new SR(); } catch (err) { return micFallback(inp); }
+    r.lang = 'zh-TW'; r.interimResults = false; r.maxAlternatives = 1; r.continuous = false;
+    r.onresult = function (ev) {
+      var t = ev.results && ev.results[0] && ev.results[0][0] ? ev.results[0][0].transcript : '';
+      t = t.replace(/[。，,.！!？?]+$/g, '').trim();
+      if (t) { got = true; inp.value = t; toast('聽到：' + t); }
+    };
+    r.onerror = function (ev) {
+      var err = ev && ev.error;
+      if (err === 'no-speech') toast('沒聽到聲音，請再按一次 🎤');
+      else if (err !== 'aborted') { got = true; micFallback(inp); }
+    };
+    r.onend = function () { rec = null; b.classList.remove('on'); };
+    try { r.start(); rec = r; b.classList.add('on'); toast('請說名稱…（再按一次 🎤 停止）', 2000); }
+    catch (err) { rec = null; micFallback(inp); }
+  });
+
   /* ---------- iPad：點文字框一定叫出鍵盤 ---------- */
   document.addEventListener('touchend', function (e) {
     var t = e.target;
     if (!t || !t.matches || !t.matches('input:not([type=file]):not([type=checkbox]), textarea')) return;
     if (document.activeElement !== t) { try { t.focus(); } catch (err) {} }
+    // 主畫面 App 的保險：如果鍵盤沒有跳出來，改用系統輸入框
+    if (isStandalone() && window.visualViewport) {
+      var h0 = window.visualViewport.height;
+      setTimeout(function () {
+        if (document.activeElement !== t && document.activeElement !== document.body) return;
+        if (window.visualViewport.height < h0 - 80) return; // 鍵盤有出來
+        var label = t.getAttribute('placeholder') || '請輸入';
+        var v = window.prompt(label, t.value || '');
+        if (v != null) {
+          t.value = t.type === 'number' ? (v.replace(/[^\d.]/g, '') || t.value) : v.trim();
+          t.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        try { t.blur(); } catch (err) {}
+      }, 900);
+    }
   }, true);
 
   /* ---------- 兩個頁面：放入 / 查看 ---------- */
@@ -1179,7 +1239,7 @@
     var html = '<div class="panel add-panel"><h2>🏠 新增冰箱或儲物空間</h2>' +
       '<div class="field"><label>是哪一種</label><div class="kind-pick">' +
       '<button data-kind="fridge" class="on">🧊 冰箱</button><button data-kind="storage">📦 儲物空間</button></div></div>' +
-      '<div class="field"><label>名稱（可不填，之後可改）</label><input id="sp-name" placeholder="例如：客廳冰箱、儲藏室架子"></div>' +
+      '<div class="field"><label>名稱（可不填，之後可改）</label>' + micWrap('<input id="sp-name" placeholder="例如：客廳冰箱、儲藏室架子">', 'sp-name') + '</div>' +
       
       '<div class="field"><label>照片（整個拍一張就好，分區等一下在照片上用手指框）</label><div id="sp-ph"></div></div>' +
       '<button class="primary big" id="sp-save">建立，接著在照片上框出分區</button></div>';
@@ -1249,7 +1309,7 @@
     if (!f) return;
     var zs = zonesOf(f.id);
     var html = '<h3>管理「' + esc(f.name) + '」</h3>' +
-      '<div class="field"><label>名稱</label><input id="mg-name" value="' + esc(f.name) + '"></div>' +
+      '<div class="field"><label>名稱</label>' + micWrap('<input id="mg-name" value="' + esc(f.name) + '">', 'mg-name') + '</div>' +
       '<div class="field"><label>區域（名稱可不填，例如：冷藏、冷凍、蔬果）</label>';
     zs.forEach(function (z, idx) {
       html += '<div class="zrow"><b>第 ' + (idx + 1) + ' 區</b><input data-zname="' + z.id + '" value="' + esc(z.name) + '" placeholder="可不填">' +
@@ -1417,8 +1477,11 @@
       '<button id="s-history">已用完的物品</button></div>' +
       (old.length ? '<p class="muted" style="margin-top:16px">舊版的「分區照片」還有 ' + old.length + ' 張（' + (oldBytes / 1048576).toFixed(1) +
         ' MB），新版已改用每台冰箱一張照片，不再顯示它們。</p><button class="small danger" id="s-oldph">刪除舊的分區照片</button>' : '') +
+      '<p class="muted" style="margin-top:16px">目前版本：<b>' + APP_VERSION + '</b>（' + (isStandalone() ? '主畫面 App' : 'Safari') + '）</p>' +
+      '<button class="small" id="s-reload">🔄 重新載入最新版</button>' +
       '<div class="modal-actions"><button data-close>關閉</button></div>';
     openModal(html, function (ov, close) {
+      $('s-reload').addEventListener('click', function () { forceUpdate(); });
       $('s-export').addEventListener('click', function () { close(); exportFlow(); });
       $('s-import').addEventListener('click', function () { close(); $('file-import').click(); });
       $('s-history').addEventListener('click', function () { close(); historyModal(); });
@@ -1521,8 +1584,20 @@
     S.zoneId = null;
   }
 
+  // 清掉快取、重新抓最新版（資料不會刪除）
+  function forceUpdate() {
+    toast('更新中…', 3000);
+    var ps = [];
+    if (window.caches) ps.push(caches.keys().then(function (ks) { return Promise.all(ks.map(function (k) { return caches.delete(k); })); }));
+    if (navigator.serviceWorker && navigator.serviceWorker.getRegistrations) {
+      ps.push(navigator.serviceWorker.getRegistrations().then(function (rs) { return Promise.all(rs.map(function (r) { return r.unregister(); })); }));
+    }
+    Promise.all(ps).catch(function () {}).then(function () { location.replace('index.html?v=' + Date.now()); });
+  }
+
   /* ---------- 啟動 ---------- */
   function start() {
+    var vv = $('ver'); if (vv) vv.textContent = APP_VERSION;
     if (!window.indexedDB) { document.body.innerHTML = '<p style="padding:20px">這個瀏覽器不支援本機資料庫，無法使用。</p>'; return; }
     openDB().then(loadAll).then(seedIfEmpty).then(function () {
       pickDefaultZone(); renderAddForm(); setPage(S.fridges.length ? 'add' : 'space'); render();
